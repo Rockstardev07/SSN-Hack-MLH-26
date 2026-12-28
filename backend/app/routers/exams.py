@@ -18,7 +18,7 @@ from ..contracts import (
     ScriptSummaryOut,
 )
 from ..db import get_session
-from ..models import Answer, Audit, Exam, Question, Script, User
+from ..models import Answer, Audit, Exam, Question, Script, Subject, User
 from ..services.file_service import resolve_stored_path, save_upload
 from ..services.job_service import run_exam_extraction_job
 
@@ -33,6 +33,7 @@ def _build_exam_summary(db: DBSession, exam: Exam) -> ExamSummaryOut:
     approved_count = sum(1 for s in scripts if s.status == "approved")
     return ExamSummaryOut(
         id=exam.id,  # type: ignore[arg-type]
+        subject_id=exam.subject_id,
         title=exam.title,
         subject=exam.subject,
         status=exam.status,
@@ -133,7 +134,8 @@ def professor_dashboard(
 def create_exam(
     background_tasks: BackgroundTasks,
     title: str = Form(...),
-    subject: str = Form(...),
+    subject: str = Form(""),
+    subject_id: Optional[int] = Form(None),
     question_paper: UploadFile = File(...),
     answer_key: UploadFile = File(...),
     marking_scheme: Optional[UploadFile] = File(None),
@@ -143,6 +145,14 @@ def create_exam(
 ):
     clean_title = title.strip()
     clean_subject = subject.strip()
+    resolved_subject_id: Optional[int] = None
+    if subject_id is not None:
+        subj = db.get(Subject, subject_id)
+        if not subj or subj.professor_id != prof.id:
+            raise HTTPException(status_code=404, detail="Selected subject not found.")
+        resolved_subject_id = subj.id
+        clean_subject = subj.name
+
     if not clean_title or not clean_subject:
         raise HTTPException(status_code=400, detail="Examination title and subject are required.")
 
@@ -153,6 +163,7 @@ def create_exam(
 
     exam = Exam(
         professor_id=prof.id,  # type: ignore[arg-type]
+        subject_id=resolved_subject_id,
         title=clean_title,
         subject=clean_subject,
         status="processing" if auto_extract else "ready",

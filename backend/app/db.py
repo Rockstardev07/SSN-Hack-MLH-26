@@ -33,9 +33,19 @@ def _set_sqlite_pragma(dbapi_connection, _connection_record):
         cursor.close()
 
 
+def _ensure_migrations() -> None:
+    if not DATABASE_URL.startswith("sqlite"):
+        return
+    with engine.begin() as conn:
+        cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(exam)").fetchall()]
+        if "subject_id" not in cols:
+            conn.exec_driver_sql("ALTER TABLE exam ADD COLUMN subject_id INTEGER REFERENCES subject(id) ON DELETE SET NULL")
+
+
 def init_db() -> None:
     from . import models  # noqa: F401
     SQLModel.metadata.create_all(engine)
+    _ensure_migrations()
 
 
 def get_session():

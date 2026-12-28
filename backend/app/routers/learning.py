@@ -31,9 +31,11 @@ from ..models import (
     PracticeAttempt,
     PracticeQuestion,
     Question,
+    ReevaluationRequest,
     Script,
     User,
 )
+from .reevaluations import build_reevaluation_out
 from ..services.progress_service import classify_topic, compute_student_progress
 
 router = APIRouter(prefix="/student", tags=["learning"])
@@ -150,6 +152,11 @@ def get_student_script(
             )
         )
 
+    reeval = db.exec(
+        select(ReevaluationRequest).where(ReevaluationRequest.script_id == script.id)
+    ).first()
+    reeval_out = build_reevaluation_out(db, reeval) if reeval else None
+
     pct = round((total / max_total) * 100.0, 1) if max_total > 0 else 0.0
     return StudentScriptDetailOut(
         script_id=script.id,  # type: ignore[arg-type]
@@ -165,6 +172,7 @@ def get_student_script(
         weak_topics=sorted(weak_set),
         approved_at=script.approved_at.isoformat() if script.approved_at else None,
         answers=out_answers,
+        reevaluation=reeval_out,
     )
 
 

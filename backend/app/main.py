@@ -10,7 +10,7 @@ load_dotenv(BASE_DIR / ".env")
 
 from .ai import get_ai_mode
 from .db import init_db
-from .routers import auth, exams, learning, scripts
+from .routers import auth, exams, learning, reevaluations, scripts, subjects
 
 
 @asynccontextmanager
@@ -42,8 +42,10 @@ app.add_middleware(
 
 API_PREFIX = "/api/v1"
 app.include_router(auth.router, prefix=API_PREFIX)
+app.include_router(subjects.router, prefix=API_PREFIX)
 app.include_router(exams.router, prefix=API_PREFIX)
 app.include_router(scripts.router, prefix=API_PREFIX)
+app.include_router(reevaluations.router, prefix=API_PREFIX)
 app.include_router(learning.router, prefix=API_PREFIX)
 
 

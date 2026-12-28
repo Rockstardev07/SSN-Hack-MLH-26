@@ -95,9 +95,40 @@ class QuestionOut(BaseModel):
     subquestions: list[dict[str, Any]]
 
 
+# --- Subjects ---
+class SubjectCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=150)
+    code: Optional[str] = Field(default=None, max_length=50)
+    description: Optional[str] = Field(default=None, max_length=500)
+    student_ids: list[int] = Field(default_factory=list)
+
+
+class SubjectUpdateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=150)
+    code: Optional[str] = Field(default=None, max_length=50)
+    description: Optional[str] = Field(default=None, max_length=500)
+    student_ids: list[int] = Field(default_factory=list)
+
+
+class SubjectOut(BaseModel):
+    id: int
+    name: str
+    code: Optional[str] = None
+    description: Optional[str] = None
+    student_count: int = 0
+    exam_count: int = 0
+    created_at: str
+
+
+class SubjectDetailOut(SubjectOut):
+    students: list[UserOut] = Field(default_factory=list)
+    exams: list["ExamSummaryOut"] = Field(default_factory=list)
+
+
 # --- Exams ---
 class ExamSummaryOut(BaseModel):
     id: int
+    subject_id: Optional[int] = None
     title: str
     subject: str
     status: str
@@ -304,6 +335,57 @@ class StudentScriptDetailOut(BaseModel):
     weak_topics: list[str]
     approved_at: Optional[str] = None
     answers: list[StudentAnswerOut]
+    reevaluation: Optional["ReevaluationRequestOut"] = None
+
+
+# --- Re-evaluation ---
+class ReevaluationItemIn(BaseModel):
+    answer_id: int
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class ReevaluationCreateRequest(BaseModel):
+    items: list[ReevaluationItemIn] = Field(min_length=1)
+
+
+class ReevaluationItemOut(BaseModel):
+    id: int
+    answer_id: int
+    question_id: int
+    question_number: str
+    question_text: str
+    max_marks: float
+    extracted_answer: str = ""
+    student_reason: str
+    old_marks: float
+    new_marks: Optional[float] = None
+    faculty_explanation: Optional[str] = None
+    status: str
+
+
+class ReevaluationRequestOut(BaseModel):
+    id: int
+    script_id: int
+    exam_id: int
+    exam_title: str
+    subject: str
+    student_id: int
+    student_name: str
+    roll_number: Optional[str] = None
+    status: str
+    created_at: str
+    resolved_at: Optional[str] = None
+    items: list[ReevaluationItemOut] = Field(default_factory=list)
+
+
+class ReevaluationResolveItemIn(BaseModel):
+    item_id: int
+    new_marks: float
+    faculty_explanation: str = Field(default="", max_length=1500)
+
+
+class ReevaluationResolveRequest(BaseModel):
+    items: list[ReevaluationResolveItemIn] = Field(min_length=1)
 
 
 class ChatMessageOut(BaseModel):

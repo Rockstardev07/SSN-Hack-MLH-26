@@ -39,12 +39,51 @@ class Session(SQLModel, table=True):
     user: Optional[User] = Relationship(back_populates="sessions")
 
 
+class Subject(SQLModel, table=True):
+    __tablename__ = "subject"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    professor_id: int = Field(
+        sa_column=Column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    name: str = Field(index=True)
+    code: Optional[str] = Field(default=None)
+    description: Optional[str] = Field(default=None)
+    created_at: datetime = Field(default_factory=utcnow)
+
+    enrollments: list["SubjectStudent"] = Relationship(
+        back_populates="subject",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
+    )
+    exams: list["Exam"] = Relationship(back_populates="subject_ref")
+
+
+class SubjectStudent(SQLModel, table=True):
+    __tablename__ = "subjectstudent"
+    __table_args__ = (UniqueConstraint("subject_id", "student_id", name="uq_subject_student"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    subject_id: int = Field(
+        sa_column=Column(ForeignKey("subject.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    student_id: int = Field(
+        sa_column=Column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    created_at: datetime = Field(default_factory=utcnow)
+
+    subject: Optional[Subject] = Relationship(back_populates="enrollments")
+
+
 class Exam(SQLModel, table=True):
     __tablename__ = "exam"
 
     id: Optional[int] = Field(default=None, primary_key=True)
     professor_id: int = Field(
         sa_column=Column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    subject_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(ForeignKey("subject.id", ondelete="SET NULL"), nullable=True, index=True),
     )
     title: str
     subject: str = Field(index=True)
@@ -57,6 +96,7 @@ class Exam(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
     professor: Optional[User] = Relationship(back_populates="exams")
+    subject_ref: Optional[Subject] = Relationship(back_populates="exams")
     questions: list["Question"] = Relationship(
         back_populates="exam",
         sa_relationship_kwargs={"cascade": "all, delete-orphan"},
@@ -229,3 +269,48 @@ class PracticeAttempt(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
     question: Optional[PracticeQuestion] = Relationship(back_populates="attempts")
+
+
+class ReevaluationRequest(SQLModel, table=True):
+    __tablename__ = "reevaluationrequest"
+    __table_args__ = (UniqueConstraint("script_id", name="uq_reevaluation_script"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    script_id: int = Field(
+        sa_column=Column(ForeignKey("script.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    student_id: int = Field(
+        sa_column=Column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    status: str = Field(default="pending", index=True)  # pending | resolved
+    created_at: datetime = Field(default_factory=utcnow)
+    resolved_at: Optional[datetime] = Field(default=None)
+    resolved_by: Optional[int] = Field(
+        default=None,
+        sa_column=Column(ForeignKey("user.id", ondelete="SET NULL"), nullable=True),
+    )
+
+    items: list["ReevaluationItem"] = Relationship(
+        back_populates="request",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
+    )
+
+
+class ReevaluationItem(SQLModel, table=True):
+    __tablename__ = "reevaluationitem"
+    __table_args__ = (UniqueConstraint("request_id", "answer_id", name="uq_reeval_request_answer"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    request_id: int = Field(
+        sa_column=Column(ForeignKey("reevaluationrequest.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    answer_id: int = Field(
+        sa_column=Column(ForeignKey("answer.id", ondelete="CASCADE"), nullable=False, index=True)
+    )
+    student_reason: str
+    old_marks: float = Field(default=0.0)
+    new_marks: Optional[float] = Field(default=None)
+    faculty_explanation: Optional[str] = Field(default=None)
+    status: str = Field(default="pending", index=True)  # pending | resolved
+
+    request: Optional[ReevaluationRequest] = Relationship(back_populates="items")
