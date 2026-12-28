@@ -47,7 +47,7 @@ export default function ExamListPage() {
         <EmptyState
           icon={FileText}
           title="No examinations found"
-          description="Create your first examination by uploading a question paper, answer key, and marking scheme."
+          description="Create your first examination by uploading a question paper and answer key (with rubrics)."
           action={<Button onClick={() => setModalOpen(true)}>Create Examination</Button>}
         />
       ) : (

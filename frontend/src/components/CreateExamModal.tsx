@@ -58,7 +58,6 @@ export function CreateExamModal({
   const [subject, setSubject] = useState("");
   const [qp, setQp] = useState<File | null>(null);
   const [keyFile, setKeyFile] = useState<File | null>(null);
-  const [scheme, setScheme] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -71,8 +70,8 @@ export function CreateExamModal({
       setError("Please enter both examination title and subject.");
       return;
     }
-    if (!qp || !keyFile || !scheme) {
-      setError("Please upload Question Paper, Answer Key, and Marking Scheme.");
+    if (!qp || !keyFile) {
+      setError("Please upload both Question Paper and Answer Key (with rubrics).");
       return;
     }
 
@@ -81,7 +80,6 @@ export function CreateExamModal({
     fd.append("subject", subject.trim());
     fd.append("question_paper", qp);
     fd.append("answer_key", keyFile);
-    fd.append("marking_scheme", scheme);
     fd.append("auto_extract", "true");
 
     setSubmitting(true);
@@ -91,7 +89,6 @@ export function CreateExamModal({
       setSubject("");
       setQp(null);
       setKeyFile(null);
-      setScheme(null);
       onCreated(created);
     } catch (err: any) {
       setError(err?.message || "Failed to create examination.");
@@ -160,17 +157,10 @@ export function CreateExamModal({
           />
           <FileField
             id="key-file"
-            label="Answer Key (Confidential — Professor Only)"
+            label="Answer Key & Rubrics (Confidential — Professor Only)"
             file={keyFile}
             onChange={setKeyFile}
-            hint="Upload answer key document..."
-          />
-          <FileField
-            id="scheme-file"
-            label="Marking Scheme & Rubric"
-            file={scheme}
-            onChange={setScheme}
-            hint="Upload marking scheme document..."
+            hint="Upload answer key with rubrics..."
           />
 
           <div className="rounded-lg bg-indigo-50/70 px-3.5 py-2.5 text-[11.5px] text-indigo-800">

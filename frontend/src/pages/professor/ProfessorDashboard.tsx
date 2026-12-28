@@ -219,7 +219,7 @@ export default function ProfessorDashboardPage() {
             <EmptyState
               icon={FileText}
               title="No examinations yet"
-              description="Upload a question paper, answer key, and marking scheme to start AI-assisted evaluation."
+              description="Upload a question paper and answer key (with rubrics) to start AI-assisted evaluation."
               action={
                 <Button onClick={() => setModalOpen(true)}>
                   <Plus className="h-4 w-4" />
