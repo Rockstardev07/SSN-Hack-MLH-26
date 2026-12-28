@@ -1,0 +1,43 @@
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
+from sqlmodel import Session, SQLModel, create_engine
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
+raw_db_url = os.getenv("DATABASE_URL", "sqlite:///./edulens.db")
+if raw_db_url.startswith("sqlite:///./"):
+    rel_path = raw_db_url[len("sqlite:///./"):]
+    DATABASE_URL = f"sqlite:///{(BASE_DIR / rel_path).as_posix()}"
+else:
+    DATABASE_URL = raw_db_url
+
+UPLOADS_DIR = Path(os.getenv("UPLOADS_DIR", "./uploads"))
+if not UPLOADS_DIR.is_absolute():
+    UPLOADS_DIR = (BASE_DIR / UPLOADS_DIR).resolve()
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+engine = create_engine(DATABASE_URL, echo=False, connect_args=connect_args)
+
+
+@event.listens_for(Engine, "connect")
+def _set_sqlite_pragma(dbapi_connection, _connection_record):
+    if DATABASE_URL.startswith("sqlite"):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.close()
+
+
+def init_db() -> None:
+    from . import models  # noqa: F401
+    SQLModel.metadata.create_all(engine)
+
+
+def get_session():
+    with Session(engine) as session:
+        yield session

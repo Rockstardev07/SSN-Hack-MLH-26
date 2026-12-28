@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 40% 98.5%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 33% 96%;
+    --secondary-foreground: 222 47% 16%;
+    --muted: 220 27% 95%;
+    --muted-foreground: 215 16% 45%;
+    --accent: 240 100% 97%;
+    --accent-foreground: 243 75% 45%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 32% 91%;
+    --input: 214 32% 89%;
+    --ring: 243 75% 59%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  }
+}
+
+/* Subtle custom scrollbars for split-screen panes */
+.slim-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.slim-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.slim-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+.slim-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.65);
+}
+
+/* Crisp tutor markdown styling */
+.tutor-md h3 {
+  @apply text-sm font-semibold text-slate-900 mt-2.5 mb-1.5;
+}
+.tutor-md p {
+  @apply text-[13.5px] leading-relaxed text-slate-700 my-1.5;
+}
+.tutor-md ul,
+.tutor-md ol {
+  @apply text-[13.5px] leading-relaxed text-slate-700 pl-5 my-1.5 space-y-1;
+}
+.tutor-md ul {
+  @apply list-disc;
+}
+.tutor-md ol {
+  @apply list-decimal;
+}
+.tutor-md code {
+  @apply bg-indigo-50 text-indigo-800 px-1.5 py-0.5 rounded text-[12px] font-mono;
+}
+.tutor-md strong {
+  @apply font-semibold text-slate-900;
+}
