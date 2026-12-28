@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  RotateCcw,
   Sparkles,
   X,
 } from "lucide-react";
@@ -24,7 +25,9 @@ interface NavItem {
 
 const PROF_NAV: NavItem[] = [
   { to: "/professor", label: "Dashboard", icon: LayoutDashboard, end: true },
+  { to: "/professor/subjects", label: "Subjects", icon: BookOpen },
   { to: "/professor/exams", label: "Examinations", icon: FileText },
+  { to: "/professor/reevaluations", label: "Re-evaluations", icon: RotateCcw },
 ];
 
 const STUDENT_NAV: NavItem[] = [

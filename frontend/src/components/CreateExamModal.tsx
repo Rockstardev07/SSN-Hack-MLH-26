@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FileUp, Sparkles, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
-import type { ExamSummary } from "../types";
-import { AlertBanner, Button, Input, Label } from "./ui/primitives";
+import type { ExamSummary, SubjectSummary } from "../types";
+import { AlertBanner, Button, Input, Label, Select } from "./ui/primitives";
 
 function FileField({
   id,
@@ -49,25 +50,58 @@ export function CreateExamModal({
   open,
   onClose,
   onCreated,
+  subjectId,
+  subjectName,
 }: {
   open: boolean;
   onClose: () => void;
   onCreated: (exam: ExamSummary) => void;
+  subjectId?: number;
+  subjectName?: string;
 }) {
   const [title, setTitle] = useState("");
-  const [subject, setSubject] = useState("");
+  const [subjects, setSubjects] = useState<SubjectSummary[]>([]);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>(
+    subjectId ? String(subjectId) : ""
+  );
+  const [loadingSubjects, setLoadingSubjects] = useState(false);
   const [qp, setQp] = useState<File | null>(null);
   const [keyFile, setKeyFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    if (subjectId) {
+      setSelectedSubjectId(String(subjectId));
+      return;
+    }
+    setLoadingSubjects(true);
+    api
+      .listSubjects()
+      .then((list) => {
+        setSubjects(list);
+        if (list.length > 0 && !selectedSubjectId) {
+          setSelectedSubjectId(String(list[0].id));
+        }
+      })
+      .catch(() => setSubjects([]))
+      .finally(() => setLoadingSubjects(false));
+  }, [open, subjectId]);
 
   if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!title.trim() || !subject.trim()) {
-      setError("Please enter both examination title and subject.");
+    const chosenSubjectId = subjectId ? String(subjectId) : selectedSubjectId;
+    if (!chosenSubjectId) {
+      setError("Please select a subject first (or create one under Subjects).");
+      return;
+    }
+    if (!title.trim()) {
+      setError("Please enter the examination title.");
       return;
     }
     if (!qp || !keyFile) {
@@ -75,9 +109,11 @@ export function CreateExamModal({
       return;
     }
 
+    const chosenSubject = subjects.find((s) => String(s.id) === chosenSubjectId);
     const fd = new FormData();
     fd.append("title", title.trim());
-    fd.append("subject", subject.trim());
+    fd.append("subject_id", chosenSubjectId);
+    fd.append("subject", subjectName || chosenSubject?.name || "");
     fd.append("question_paper", qp);
     fd.append("answer_key", keyFile);
     fd.append("auto_extract", "true");
@@ -86,7 +122,6 @@ export function CreateExamModal({
     try {
       const created = await api.createExam(fd);
       setTitle("");
-      setSubject("");
       setQp(null);
       setKeyFile(null);
       onCreated(created);
@@ -138,13 +173,41 @@ export function CreateExamModal({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="exam-subject">Subject</Label>
-              <Input
-                id="exam-subject"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="e.g. Database Systems"
-                required
-              />
+              {subjectId ? (
+                <Input id="exam-subject" value={subjectName || ""} disabled />
+              ) : subjects.length > 0 ? (
+                <Select
+                  id="exam-subject"
+                  value={selectedSubjectId}
+                  onChange={(e) => setSelectedSubjectId(e.target.value)}
+                  required
+                >
+                  {subjects.map((s) => (
+                    <option key={s.id} value={String(s.id)}>
+                      {s.name}
+                      {s.code ? ` (${s.code})` : ""}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-800">
+                  {loadingSubjects ? (
+                    "Loading subjects..."
+                  ) : (
+                    <>
+                      No subjects yet.{" "}
+                      <Link
+                        to="/professor/subjects"
+                        onClick={onClose}
+                        className="font-semibold underline"
+                      >
+                        Create a subject first
+                      </Link>
+                      .
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

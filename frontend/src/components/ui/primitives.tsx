@@ -93,6 +93,74 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   );
 }
 
+export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select
+      className={cn(
+        "flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 transition-colors focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 disabled:bg-slate-50 disabled:text-slate-500",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export function Badge({
+  tone = "neutral",
+  className,
+  children,
+}: {
+  tone?: "neutral" | "success" | "warning" | "error" | "info";
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const styles =
+    tone === "success"
+      ? "bg-emerald-50 text-emerald-700 ring-emerald-200/80"
+      : tone === "warning"
+        ? "bg-amber-50 text-amber-800 ring-amber-200/80"
+        : tone === "error"
+          ? "bg-rose-50 text-rose-700 ring-rose-200/80"
+          : tone === "info"
+            ? "bg-indigo-50 text-indigo-700 ring-indigo-200/80"
+            : "bg-slate-100 text-slate-700 ring-slate-200/80";
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-inset",
+        styles,
+        className
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function PageHeader({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+          {title}
+        </h1>
+        {description && (
+          <p className="mt-1 text-sm text-slate-500">{description}</p>
+        )}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+}
+
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-lg bg-slate-200/70", className)} />;
 }

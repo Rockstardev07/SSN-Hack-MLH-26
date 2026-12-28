@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   MessageSquareQuote,
+  RotateCcw,
   Send,
   Sparkles,
   User,
@@ -16,6 +17,7 @@ import { api } from "../../api";
 import { formatMarks } from "../../lib/utils";
 import type { ChatMessage, StudentAnswer, StudentScriptDetail } from "../../types";
 import { PdfPageViewer } from "../../components/PdfPageViewer";
+import { ReevaluationModal } from "../../components/ReevaluationModal";
 import { AlertBanner, Button, Skeleton } from "../../components/ui/primitives";
 
 export default function StudentScriptViewerPage() {
@@ -53,6 +55,7 @@ export default function StudentScriptViewerPage() {
     "How can I improve my answer for full marks?",
   ]);
   const [mobileTutorOpen, setMobileTutorOpen] = useState(false);
+  const [reevalOpen, setReevalOpen] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -329,10 +332,22 @@ export default function StudentScriptViewerPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
             Official Score: {formatMarks(script.total_marks)} / {formatMarks(script.max_marks)} ({script.percentage}%)
           </div>
+          <Button
+            size="sm"
+            variant={script.reevaluation ? "outline" : "secondary"}
+            onClick={() => setReevalOpen(true)}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {script.reevaluation
+              ? script.reevaluation.status === "resolved"
+                ? "Re-evaluation Resolved"
+                : "Re-evaluation Pending"
+              : "Request Re-evaluation"}
+          </Button>
           <Link to={`/student/practice/${script.script_id}`} className="hidden sm:block">
             <Button size="sm" variant="outline">
               <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
@@ -505,6 +520,17 @@ export default function StudentScriptViewerPage() {
         </button>
         {mobileTutorOpen && <div className="h-[62vh] p-3 pt-0">{tutorPanel}</div>}
       </div>
+
+      <ReevaluationModal
+        open={reevalOpen}
+        onClose={() => setReevalOpen(false)}
+        scriptId={script.script_id}
+        answers={script.answers}
+        existing={script.reevaluation}
+        onSubmitted={(req) => {
+          setScript((prev) => (prev ? { ...prev, reevaluation: req } : prev));
+        }}
+      />
     </div>
   );
 }

@@ -34,8 +34,24 @@ export interface Question {
   subquestions: SubQuestion[];
 }
 
+export interface SubjectSummary {
+  id: number;
+  name: string;
+  code?: string | null;
+  description?: string | null;
+  student_count: number;
+  exam_count: number;
+  created_at: string;
+}
+
+export interface SubjectDetail extends SubjectSummary {
+  students: User[];
+  exams: ExamSummary[];
+}
+
 export interface ExamSummary {
   id: number;
+  subject_id?: number | null;
   title: string;
   subject: string;
   status: "processing" | "ready" | "failed" | string;
@@ -225,6 +241,36 @@ export interface StudentAnswer {
   weak_topics: string[];
 }
 
+export interface ReevaluationItem {
+  id: number;
+  answer_id: number;
+  question_id: number;
+  question_number: string;
+  question_text: string;
+  max_marks: number;
+  extracted_answer: string;
+  student_reason: string;
+  old_marks: number;
+  new_marks?: number | null;
+  faculty_explanation?: string | null;
+  status: "pending" | "resolved" | string;
+}
+
+export interface ReevaluationRequest {
+  id: number;
+  script_id: number;
+  exam_id: number;
+  exam_title: string;
+  subject: string;
+  student_id: number;
+  student_name: string;
+  roll_number?: string | null;
+  status: "pending" | "resolved" | string;
+  created_at: string;
+  resolved_at?: string | null;
+  items: ReevaluationItem[];
+}
+
 export interface StudentScriptDetail {
   script_id: number;
   exam_id: number;
@@ -239,6 +285,7 @@ export interface StudentScriptDetail {
   weak_topics: string[];
   approved_at?: string | null;
   answers: StudentAnswer[];
+  reevaluation?: ReevaluationRequest | null;
 }
 
 export interface ChatMessage {

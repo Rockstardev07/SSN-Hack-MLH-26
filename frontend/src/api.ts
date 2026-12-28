@@ -8,12 +8,15 @@ import type {
   PracticeQuestion,
   ProfessorDashboard,
   Question,
+  ReevaluationRequest,
   ScriptDetailProfessor,
   ScriptStatus,
   ScriptSummary,
   StudentProgress,
   StudentResultSummary,
   StudentScriptDetail,
+  SubjectDetail,
+  SubjectSummary,
   User,
 } from "./types";
 
@@ -106,6 +109,17 @@ export const api = {
   me: () => request<User>("/auth/me"),
   listStudents: () => request<User[]>("/auth/students"),
 
+  // Subjects (professor)
+  listSubjects: () => request<SubjectSummary[]>("/subjects"),
+  getSubject: (id: number) => request<SubjectDetail>(`/subjects/${id}`),
+  createSubject: (payload: { name: string; code?: string; description?: string; student_ids: number[] }) =>
+    request<SubjectDetail>("/subjects", { method: "POST", body: JSON.stringify(payload) }),
+  updateSubject: (
+    id: number,
+    payload: { name: string; code?: string; description?: string; student_ids: number[] }
+  ) =>
+    request<SubjectDetail>(`/subjects/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+
   // Professor dashboard & exams
   professorDashboard: () => request<ProfessorDashboard>("/dashboard/professor"),
   listExams: () => request<ExamSummary[]>("/exams"),
@@ -146,6 +160,25 @@ export const api = {
     }),
   approveScript: (scriptId: number) =>
     request<ScriptDetailProfessor>(`/scripts/${scriptId}/approve`, { method: "POST" }),
+
+  // Re-evaluations
+  requestReevaluation: (scriptId: number, items: { answer_id: number; reason: string }[]) =>
+    request<ReevaluationRequest>(`/scripts/${scriptId}/reevaluation`, {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    }),
+  getScriptReevaluation: (scriptId: number) =>
+    request<ReevaluationRequest | null>(`/scripts/${scriptId}/reevaluation`),
+  listReevaluations: (status?: "pending" | "resolved") =>
+    request<ReevaluationRequest[]>(status ? `/reevaluations?status=${status}` : "/reevaluations"),
+  resolveReevaluation: (
+    requestId: number,
+    items: { item_id: number; new_marks: number; faculty_explanation: string }[]
+  ) =>
+    request<ReevaluationRequest>(`/reevaluations/${requestId}/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    }),
 
   // Student learning
   studentResults: () => request<StudentResultSummary[]>("/student/results"),

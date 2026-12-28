@@ -71,15 +71,25 @@ export default function ExamDetailPage() {
 
   useEffect(() => {
     loadExam(false);
-    api.listStudents().then((list) => {
-      setStudents(list);
-      if (list.length > 0) {
-        setSelectedStudentId(String(list[0].id));
-        setRollNumber(list[0].roll_number || "");
-      }
-    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examId]);
+
+  useEffect(() => {
+    if (!exam) return;
+    const fetchStudents = exam.subject_id
+      ? api.getSubject(exam.subject_id).then((s) => s.students)
+      : api.listStudents();
+    fetchStudents
+      .then((list) => {
+        setStudents(list);
+        if (list.length > 0 && !selectedStudentId) {
+          setSelectedStudentId(String(list[0].id));
+          setRollNumber(list[0].roll_number || "");
+        }
+      })
+      .catch(() => setStudents([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exam?.id, exam?.subject_id]);
 
   // Poll every 2 seconds while exam or any script is processing
   useEffect(() => {

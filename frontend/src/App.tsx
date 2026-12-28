@@ -8,6 +8,9 @@ import ProfessorDashboardPage from "./pages/professor/ProfessorDashboard";
 import ExamListPage from "./pages/professor/ExamListPage";
 import ExamDetailPage from "./pages/professor/ExamDetailPage";
 import EvaluationWorkspacePage from "./pages/professor/EvaluationWorkspacePage";
+import SubjectsPage from "./pages/professor/SubjectsPage";
+import SubjectDetailPage from "./pages/professor/SubjectDetailPage";
+import ReevaluationsPage from "./pages/professor/ReevaluationsPage";
 import StudentDashboardPage from "./pages/student/StudentDashboard";
 import StudentResultsPage from "./pages/student/StudentResultsPage";
 import StudentScriptViewerPage from "./pages/student/StudentScriptViewerPage";
@@ -65,6 +68,30 @@ export default function App() {
             element={
               <ProtectedRoute role="professor">
                 <ProfessorDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/professor/subjects"
+            element={
+              <ProtectedRoute role="professor">
+                <SubjectsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/professor/subjects/:id"
+            element={
+              <ProtectedRoute role="professor">
+                <SubjectDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/professor/reevaluations"
+            element={
+              <ProtectedRoute role="professor">
+                <ReevaluationsPage />
               </ProtectedRoute>
             }
           />
