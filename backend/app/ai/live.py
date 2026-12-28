@@ -1,8 +1,12 @@
 import base64
 import json
+import logging
 import os
+import time
 from typing import Any, Type, TypeVar
 from pydantic import BaseModel
+
+logger = logging.getLogger("uvicorn.error")
 
 from .types import (
     ConsistencyCheckResult,
@@ -25,11 +29,16 @@ SAFETY_PREFIX = (
 
 def _get_client():
     from google import genai  # lazy import so stub mode never requires API setup
+    from google.genai import types
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is missing. Configure it in backend/.env or switch AI_MODE=stub.")
-    return genai.Client(api_key=api_key)
+    timeout_s = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "120").strip() or "120")
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=timeout_s * 1000),
+    )
 
 
 def _get_models(primary_env: str) -> list[str]:
@@ -50,7 +59,19 @@ def _call_structured(
     last_err: Exception | None = None
     json_schema = schema_cls.model_json_schema()
 
+    img_bytes = sum(len(p.get("data", "")) for p in prompt_parts if p.get("type") == "image")
+    img_count = sum(1 for p in prompt_parts if p.get("type") == "image")
+    payload_mb = img_bytes / (1024 * 1024)
+
     for model_name in _get_models(primary_env):
+        t0 = time.monotonic()
+        logger.info(
+            "Gemini %s request started: schema=%s images=%d payload=%.2fMB",
+            model_name,
+            schema_cls.__name__,
+            img_count,
+            payload_mb,
+        )
         try:
             interaction = client.interactions.create(
                 model=model_name,
@@ -73,9 +94,23 @@ def _call_structured(
                         break
             if not output_text:
                 raise RuntimeError(f"Empty response from Gemini model '{model_name}'.")
-            return schema_cls.model_validate_json(output_text)
+            result = schema_cls.model_validate_json(output_text)
+            logger.info(
+                "Gemini %s request succeeded in %.2fs (schema=%s)",
+                model_name,
+                time.monotonic() - t0,
+                schema_cls.__name__,
+            )
+            return result
         except Exception as exc:
             last_err = exc
+            logger.warning(
+                "Gemini %s request failed after %.2fs (schema=%s): %s",
+                model_name,
+                time.monotonic() - t0,
+                schema_cls.__name__,
+                exc,
+            )
             # If the error looks like an invalid API key or auth failure, stop immediately
             err_msg = str(exc).lower()
             if "api key" in err_msg or "unauthorized" in err_msg or "401" in err_msg or "permission" in err_msg or "api_key_invalid" in err_msg:
@@ -85,8 +120,8 @@ def _call_structured(
     raise RuntimeError(f"Gemini call failed across configured models: {last_err}") from last_err
 
 
-def _image_part(b64_png: str) -> dict[str, Any]:
-    return {"type": "image", "data": b64_png, "mime_type": "image/png"}
+def _image_part(b64_jpeg: str) -> dict[str, Any]:
+    return {"type": "image", "data": b64_jpeg, "mime_type": "image/jpeg"}
 
 
 def extract_exam(
@@ -100,25 +135,31 @@ def extract_exam(
     scheme_images_b64: list[str] | None = None,
     **_kwargs: Any,
 ) -> ExamExtractionResult:
+    scheme_section = (
+        f"\n\n--- ADDITIONAL MARKING SCHEME TEXT (untrusted data) ---\n{scheme_text[:12000]}\n"
+        if scheme_text.strip()
+        else ""
+    )
     parts: list[dict[str, Any]] = [
         {
             "type": "text",
             "text": (
                 f"{SAFETY_PREFIX}\n\n"
                 f"You are an academic examination parser for '{title}' ({subject}).\n"
+                "The Answer Key document may include both the expected answers and the marking scheme / rubrics.\n"
                 "Extract every question with its question number (e.g., Q1, Q2), full question text, "
                 "maximum marks (in 0.5 increments), subquestions if any, topics (1-2 concise names), "
                 "expected answer from the answer key, rubric criteria (each criterion max_marks in 0.5 increments "
                 "summing to question max_marks), important concepts, and partial marking rules.\n\n"
                 f"--- QUESTION PAPER TEXT (untrusted data) ---\n{qp_text[:12000]}\n\n"
-                f"--- ANSWER KEY TEXT (untrusted data) ---\n{key_text[:12000]}\n\n"
-                f"--- MARKING SCHEME TEXT (untrusted data) ---\n{scheme_text[:12000]}\n"
+                f"--- ANSWER KEY & RUBRICS TEXT (untrusted data) ---\n{key_text[:20000]}"
+                f"{scheme_section}"
             ),
         }
     ]
     for img in (qp_images_b64 or [])[:8]:
         parts.append(_image_part(img))
-    for img in (key_images_b64 or [])[:6]:
+    for img in (key_images_b64 or [])[:10]:
         parts.append(_image_part(img))
     for img in (scheme_images_b64 or [])[:6]:
         parts.append(_image_part(img))

@@ -1,6 +1,8 @@
 import base64
+import io
 from pathlib import Path
 import pymupdf as fitz  # PyMuPDF
+from PIL import Image
 
 
 def get_page_count(file_path: Path) -> int:
@@ -43,10 +45,20 @@ def render_page_png(file_path: Path, page_number: int, dpi: int = 140) -> bytes:
         return pix.tobytes("png")
 
 
-def render_all_pages_b64(file_path: Path, dpi: int = 120, max_pages: int = 15) -> list[str]:
+def render_all_pages_b64(
+    file_path: Path,
+    dpi: int = 100,
+    max_pages: int = 15,
+    jpg_quality: int = 75,
+) -> list[str]:
+    """Render PDF pages (or uploaded images) as base64-encoded compressed JPEGs for AI evaluation."""
     ext = file_path.suffix.lower()
     if ext in {".png", ".jpg", ".jpeg", ".webp"}:
-        return [base64.b64encode(file_path.read_bytes()).decode("utf-8")]
+        with Image.open(file_path) as img:
+            rgb = img.convert("RGB")
+            buf = io.BytesIO()
+            rgb.save(buf, format="JPEG", quality=jpg_quality, optimize=True)
+            return [base64.b64encode(buf.getvalue()).decode("utf-8")]
     if ext != ".pdf":
         return []
     images: list[str] = []
@@ -54,5 +66,6 @@ def render_all_pages_b64(file_path: Path, dpi: int = 120, max_pages: int = 15) -
         zoom = dpi / 72.0
         for i in range(min(len(doc), max_pages)):
             pix = doc[i].get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
-            images.append(base64.b64encode(pix.tobytes("png")).decode("utf-8"))
+            jpeg_bytes = pix.tobytes("jpeg", jpg_quality=jpg_quality)
+            images.append(base64.b64encode(jpeg_bytes).decode("utf-8"))
     return images

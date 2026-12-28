@@ -136,7 +136,7 @@ def create_exam(
     subject: str = Form(...),
     question_paper: UploadFile = File(...),
     answer_key: UploadFile = File(...),
-    marking_scheme: UploadFile = File(...),
+    marking_scheme: Optional[UploadFile] = File(None),
     auto_extract: bool = Form(True),
     prof: User = Depends(require_professor),
     db: DBSession = Depends(get_session),
@@ -149,7 +149,7 @@ def create_exam(
     allowed = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".txt"}
     qp_path = save_upload(question_paper, "exams/qp", allowed)
     key_path = save_upload(answer_key, "exams/key", allowed)
-    scheme_path = save_upload(marking_scheme, "exams/scheme", allowed)
+    scheme_path = save_upload(marking_scheme, "exams/scheme", allowed) if marking_scheme and marking_scheme.filename else None
 
     exam = Exam(
         professor_id=prof.id,  # type: ignore[arg-type]

@@ -127,7 +127,7 @@ def run_script_evaluation_job(script_id: int) -> None:
                 raise RuntimeError("No confirmed questions found for this examination.")
 
             _, page_texts = extract_text_from_document(script_path)
-            page_images_b64 = render_all_pages_b64(script_path, dpi=120, max_pages=15)
+            page_images_b64 = render_all_pages_b64(script_path, dpi=100, max_pages=15)
 
             q_payload = [
                 {
