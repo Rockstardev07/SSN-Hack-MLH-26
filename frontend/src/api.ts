@@ -2,6 +2,7 @@ import type {
   AnswerProfessor,
   ChatMessage,
   ConsistencyCheckResponse,
+  ExamClassAnalytics,
   ExamDetail,
   ExamSummary,
   PracticeAttempt,
@@ -91,6 +92,21 @@ export const api = {
   health: () => request<{ status: string; ai_mode: string; model_eval: string; model_chat: string }>("/health"),
 
   // Auth
+  listClasses: () => request<string[]>("/auth/classes"),
+  registerStudent: async (payload: {
+    name: string;
+    email: string;
+    password: string;
+    roll_number: string;
+    class_name: "IOT A" | "IOT B";
+  }) => {
+    const data = await request<{ token: string; user: User }>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    setStoredToken(data.token);
+    return data;
+  },
   login: async (email: string, password: string) => {
     const data = await request<{ token: string; user: User }>("/auth/login", {
       method: "POST",
@@ -138,6 +154,8 @@ export const api = {
   confirmExam: (id: number) => request<ExamSummary>(`/exams/${id}/confirm`, { method: "POST" }),
   consistencyCheck: (id: number) =>
     request<ConsistencyCheckResponse>(`/exams/${id}/consistency-check`, { method: "POST" }),
+  examClassAnalytics: (id: number) =>
+    request<ExamClassAnalytics>(`/exams/${id}/class-analytics`),
 
   // Scripts
   uploadScript: (examId: number, formData: FormData) =>

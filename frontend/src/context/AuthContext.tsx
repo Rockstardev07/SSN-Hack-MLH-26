@@ -7,6 +7,13 @@ interface AuthContextValue {
   loading: boolean;
   aiMode: string;
   login: (email: string, password: string) => Promise<User>;
+  registerStudent: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    roll_number: string;
+    class_name: "IOT A" | "IOT B";
+  }) => Promise<User>;
   logout: () => Promise<void>;
 }
 
@@ -60,13 +67,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.user;
   };
 
+  const registerStudent = async (payload: {
+    name: string;
+    email: string;
+    password: string;
+    roll_number: string;
+    class_name: "IOT A" | "IOT B";
+  }) => {
+    const res = await api.registerStudent(payload);
+    setUser(res.user);
+    return res.user;
+  };
+
   const logout = async () => {
     await api.logout();
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, aiMode, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, aiMode, login, registerStudent, logout }}>
       {children}
     </AuthContext.Provider>
   );

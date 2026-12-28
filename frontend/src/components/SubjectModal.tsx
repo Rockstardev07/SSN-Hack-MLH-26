@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { BookOpen, Search, Users, X } from "lucide-react";
 import { api } from "../api";
-import type { SubjectDetail, User } from "../types";
-import { AlertBanner, Button, Input, Label, Textarea } from "./ui/primitives";
+import { AVAILABLE_CLASSES, type SubjectDetail, type User } from "../types";
+import { AlertBanner, Badge, Button, Input, Label, Textarea } from "./ui/primitives";
 
 export function SubjectModal({
   open,
@@ -20,6 +20,7 @@ export function SubjectModal({
   const [description, setDescription] = useState("");
   const [allStudents, setAllStudents] = useState<User[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [classFilter, setClassFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -47,13 +48,28 @@ export function SubjectModal({
     );
   };
 
+  const toggleClass = (cls: string) => {
+    const classStudentIds = allStudents
+      .filter((s) => s.class_name === cls)
+      .map((s) => s.id);
+    if (!classStudentIds.length) return;
+    const allSelected = classStudentIds.every((id) => selectedIds.includes(id));
+    setSelectedIds((prev) =>
+      allSelected
+        ? prev.filter((id) => !classStudentIds.includes(id))
+        : Array.from(new Set([...prev, ...classStudentIds]))
+    );
+  };
+
   const filtered = allStudents.filter((s) => {
+    if (classFilter !== "ALL" && s.class_name !== classFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
       s.name.toLowerCase().includes(q) ||
       s.email.toLowerCase().includes(q) ||
-      (s.roll_number || "").toLowerCase().includes(q)
+      (s.roll_number || "").toLowerCase().includes(q) ||
+      (s.class_name || "").toLowerCase().includes(q)
     );
   });
 
@@ -168,6 +184,49 @@ export function SubjectModal({
               )}
             </div>
 
+            {/* Bulk class add/remove buttons */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-slate-500">Add by class:</span>
+              {AVAILABLE_CLASSES.map((cls) => {
+                const clsIds = allStudents
+                  .filter((s) => s.class_name === cls)
+                  .map((s) => s.id);
+                const allSelected =
+                  clsIds.length > 0 && clsIds.every((id) => selectedIds.includes(id));
+                return (
+                  <button
+                    key={cls}
+                    type="button"
+                    disabled={clsIds.length === 0}
+                    onClick={() => toggleClass(cls)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+                      allSelected
+                        ? "bg-indigo-600 text-white"
+                        : "bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                    }`}
+                  >
+                    {allSelected ? `✓ ${cls}` : `+ ${cls}`} ({clsIds.length})
+                  </button>
+                );
+              })}
+              <span className="mx-1 text-slate-300">|</span>
+              <span className="text-[11px] font-medium text-slate-500">Filter:</span>
+              {(["ALL", ...AVAILABLE_CLASSES] as const).map((cls) => (
+                <button
+                  key={`f-${cls}`}
+                  type="button"
+                  onClick={() => setClassFilter(cls)}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                    classFilter === cls
+                      ? "bg-slate-900 text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {cls === "ALL" ? "All" : cls}
+                </button>
+              ))}
+            </div>
+
             {allStudents.length > 3 && (
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
@@ -205,7 +264,10 @@ export function SubjectModal({
                           className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                         />
                         <div>
-                          <div className="font-semibold">{s.name}</div>
+                          <div className="flex items-center gap-1.5 font-semibold">
+                            <span>{s.name}</span>
+                            {s.class_name && <Badge tone="info">{s.class_name}</Badge>}
+                          </div>
                           <div className="text-[11px] text-slate-500">
                             {s.roll_number ? `${s.roll_number} · ` : ""}
                             {s.email}

@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   CheckCircle2,
   FileUp,
   Loader2,
@@ -16,12 +17,28 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { api } from "../../api";
 import { formatMarks } from "../../lib/utils";
-import type { ConsistencyCheckResponse, ExamDetail, Question, User } from "../../types";
+import type {
+  ConsistencyCheckResponse,
+  ExamClassAnalytics,
+  ExamDetail,
+  Question,
+  User,
+} from "../../types";
 import { StatusBadge } from "../../components/StatusBadge";
 import {
   AlertBanner,
+  Badge,
   Button,
   Card,
   EmptyState,
@@ -54,6 +71,10 @@ export default function ExamDetailPage() {
   const [checkingConsistency, setCheckingConsistency] = useState(false);
   const [consistency, setConsistency] = useState<ConsistencyCheckResponse | null>(null);
 
+  // Class filter & class analytics
+  const [classFilter, setClassFilter] = useState<string>("ALL");
+  const [classAnalytics, setClassAnalytics] = useState<ExamClassAnalytics | null>(null);
+
   const loadExam = useCallback(async (quiet = false) => {
     try {
       if (!quiet) setLoading(true);
@@ -62,6 +83,7 @@ export default function ExamDetailPage() {
       if (!quiet || data.questions.length !== questionsDraft.length) {
         setQuestionsDraft(data.questions.map((q) => ({ ...q, rubric: q.rubric || [] })));
       }
+      api.examClassAnalytics(examId).then(setClassAnalytics).catch(() => {});
     } catch (err: any) {
       setMessage({ tone: "error", text: err?.message || "Failed to load examination." });
     } finally {
@@ -247,7 +269,20 @@ export default function ExamDetailPage() {
   }
 
   const uploadedStudentIds = new Set(exam.scripts.map((s) => s.student_id));
-  const availableStudents = students.filter((s) => !uploadedStudentIds.has(s.id));
+  const availableClasses = Array.from(
+    new Set([
+      ...students.map((s) => s.class_name).filter((c): c is string => Boolean(c)),
+      ...exam.scripts.map((s) => s.class_name).filter((c): c is string => Boolean(c)),
+    ])
+  ).sort();
+  const availableStudents = students.filter(
+    (s) =>
+      !uploadedStudentIds.has(s.id) &&
+      (classFilter === "ALL" || s.class_name === classFilter)
+  );
+  const filteredScripts = exam.scripts.filter(
+    (s) => classFilter === "ALL" || s.class_name === classFilter
+  );
 
   return (
     <div className="space-y-6">
@@ -396,6 +431,29 @@ export default function ExamDetailPage() {
           )}
         </div>
 
+        {/* Class filter (shows only classes present in this exam's subject/scripts) */}
+        {availableClasses.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Filter by Class:
+            </span>
+            {["ALL", ...availableClasses].map((cls) => (
+              <button
+                key={cls}
+                type="button"
+                onClick={() => setClassFilter(cls)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  classFilter === cls
+                    ? "bg-indigo-600 text-white"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {cls === "ALL" ? "All Classes" : cls}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Upload Form */}
         {exam.status === "ready" && exam.is_confirmed && (
           <form onSubmit={handleUploadScript} className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 md:grid-cols-4 md:items-end">
@@ -413,7 +471,8 @@ export default function ExamDetailPage() {
                 {availableStudents.length === 0 && <option value="">All students uploaded</option>}
                 {availableStudents.map((st) => (
                   <option key={st.id} value={st.id}>
-                    {st.name} ({st.email})
+                    {st.name}
+                    {st.class_name ? ` [${st.class_name}]` : ""} ({st.email})
                   </option>
                 ))}
               </select>
@@ -448,9 +507,11 @@ export default function ExamDetailPage() {
 
         {/* Scripts Table */}
         <div className="mt-4">
-          {exam.scripts.length === 0 ? (
+          {filteredScripts.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
-              No student answer scripts uploaded yet.
+              {exam.scripts.length === 0
+                ? "No student answer scripts uploaded yet."
+                : `No scripts found for class ${classFilter}.`}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -458,6 +519,7 @@ export default function ExamDetailPage() {
                 <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-2.5">Student</th>
+                    <th className="px-4 py-2.5">Class</th>
                     <th className="px-4 py-2.5">Roll No</th>
                     <th className="px-4 py-2.5">Pages</th>
                     <th className="px-4 py-2.5">Status</th>
@@ -466,11 +528,18 @@ export default function ExamDetailPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {exam.scripts.map((s) => (
+                  {filteredScripts.map((s) => (
                     <tr key={s.id} className="hover:bg-slate-50/60">
                       <td className="px-4 py-3">
                         <div className="font-semibold text-slate-900">{s.student_name}</div>
                         <div className="text-[11px] text-slate-500">{s.student_email}</div>
+                      </td>
+                      <td className="px-4 py-3 text-xs">
+                        {s.class_name ? (
+                          <Badge tone="info">{s.class_name}</Badge>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-600">{s.roll_number || "—"}</td>
                       <td className="px-4 py-3 text-xs text-slate-600">{s.page_count}</td>
@@ -519,6 +588,106 @@ export default function ExamDetailPage() {
           )}
         </div>
       </Card>
+
+      {/* Class Performance Comparison & Weak Topics */}
+      {classAnalytics && classAnalytics.classes.length > 0 && (
+        <Card className="p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-indigo-600" />
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Class Performance Comparison &amp; Weak Topics
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Compare average scores across enrolled classes and identify weak topics (&lt;60%) from evaluated papers.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-5 lg:grid-cols-12">
+            <div className="h-56 lg:col-span-5">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={classAnalytics.classes} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="class_name" tick={{ fontSize: 12, fill: "#475569" }} />
+                  <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#64748b" }} />
+                  <Tooltip
+                    formatter={(val: any) => [`${val}%`, "Average Score"]}
+                    contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                  />
+                  <Bar dataKey="average_percentage" fill="#4f46e5" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:col-span-7">
+              {classAnalytics.classes.map((cls) => (
+                <div
+                  key={cls.class_name}
+                  className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-sm font-bold text-slate-900">
+                      {cls.class_name}
+                    </span>
+                    <Badge tone={cls.evaluated_count > 0 ? "info" : "neutral"}>
+                      {cls.evaluated_count > 0 ? `${cls.average_percentage}% avg` : "No evals yet"}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 rounded-lg bg-white p-2.5 text-center text-[11px] ring-1 ring-slate-100">
+                    <div>
+                      <div className="font-bold text-slate-900">{cls.enrolled_count || cls.script_count}</div>
+                      <div className="text-slate-500">Students</div>
+                    </div>
+                    <div>
+                      <div className="font-bold text-slate-900">{cls.evaluated_count}</div>
+                      <div className="text-slate-500">Evaluated</div>
+                    </div>
+                    <div>
+                      <div className="font-bold text-slate-900">{cls.approved_count}</div>
+                      <div className="text-slate-500">Approved</div>
+                    </div>
+                  </div>
+
+                  {cls.evaluated_count > 0 && (
+                    <div className="text-[11px] text-slate-600">
+                      Avg: <strong>{formatMarks(cls.average_marks)}</strong> / {formatMarks(cls.max_marks)} · Range:{" "}
+                      <strong>{cls.lowest_percentage}%</strong>–<strong>{cls.highest_percentage}%</strong>
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-slate-500">
+                      Weak Topics (&lt;60%)
+                    </div>
+                    {cls.weak_topics.length === 0 ? (
+                      <p className="text-[11px] text-slate-400">
+                        {cls.evaluated_count === 0
+                          ? "Evaluate scripts to detect weak topics."
+                          : "No weak topics detected!"}
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {cls.weak_topics.map((wt) => (
+                          <span
+                            key={wt.topic}
+                            className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 ring-1 ring-inset ring-rose-200"
+                          >
+                            {wt.topic} ({wt.percentage}%)
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Questions & Rubrics Review / Editor */}
       <Card className="p-5">

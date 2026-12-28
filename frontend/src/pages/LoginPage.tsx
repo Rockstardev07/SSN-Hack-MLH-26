@@ -11,7 +11,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { AlertBanner, Button, Card, Input, Label } from "../components/ui/primitives";
+import { AVAILABLE_CLASSES, type StudentClassName } from "../types";
+import { AlertBanner, Button, Card, Input, Label, Select } from "../components/ui/primitives";
 
 const DEMO_ACCOUNTS = [
   { role: "Professor", name: "Dr. Kavitha Raman", email: "prof@demo.edu", pass: "demo1234" },
@@ -20,10 +21,14 @@ const DEMO_ACCOUNTS = [
 ];
 
 export default function LoginPage() {
-  const { login } = useAuth();
+  const { login, registerStudent } = useAuth();
   const navigate = useNavigate();
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [rollNumber, setRollNumber] = useState("");
+  const [className, setClassName] = useState<StudentClassName | "">("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -40,9 +45,32 @@ export default function LoginPage() {
     }
   };
 
-  const onSubmit = (e: React.FormEvent) => {
+  const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    performLogin(email, password);
+    if (mode === "login") {
+      performLogin(email, password);
+      return;
+    }
+    if (!className) {
+      setError("Please select your class (IOT A or IOT B).");
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      await registerStudent({
+        name,
+        email,
+        password,
+        roll_number: rollNumber,
+        class_name: className,
+      });
+      navigate("/student", { replace: true });
+    } catch (err: any) {
+      setError(err?.message || "Unable to create student account.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -113,15 +141,91 @@ export default function LoginPage() {
           </div>
 
           <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-            Welcome back
+            {mode === "login" ? "Welcome back" : "Create student account"}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Sign in with your professor or student account.
+            {mode === "login"
+              ? "Sign in with your professor or student account."
+              : "Register as a student and select your class (IOT A or IOT B)."}
           </p>
 
-          <Card className="mt-6 p-6">
+          <div className="mt-4 inline-flex rounded-lg bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setError(null);
+              }}
+              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                mode === "login"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("register");
+                setError(null);
+              }}
+              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                mode === "register"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Create Student ID
+            </button>
+          </div>
+
+          <Card className="mt-4 p-6">
             <form onSubmit={onSubmit} className="space-y-4">
               {error && <AlertBanner tone="error" message={error} onClose={() => setError(null)} />}
+
+              {mode === "register" && (
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reg-name">Full Name</Label>
+                    <Input
+                      id="reg-name"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Priya Sundaram"
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="reg-roll">Roll Number</Label>
+                      <Input
+                        id="reg-roll"
+                        required
+                        value={rollNumber}
+                        onChange={(e) => setRollNumber(e.target.value)}
+                        placeholder="e.g. CS24-103"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="reg-class">Class</Label>
+                      <Select
+                        id="reg-class"
+                        required
+                        value={className}
+                        onChange={(e) => setClassName(e.target.value as StudentClassName | "")}
+                      >
+                        <option value="">Select class...</option>
+                        {AVAILABLE_CLASSES.map((cls) => (
+                          <option key={cls} value={cls}>
+                            {cls}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                  </div>
+                </>
+              )}
 
               <div className="space-y-1.5">
                 <Label htmlFor="email">Email Address</Label>
@@ -133,7 +237,7 @@ export default function LoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="prof@demo.edu"
+                    placeholder={mode === "login" ? "prof@demo.edu" : "student@demo.edu"}
                     className="pl-9"
                   />
                 </div>
@@ -147,6 +251,7 @@ export default function LoginPage() {
                     id="password"
                     type="password"
                     required
+                    minLength={mode === "register" ? 6 : undefined}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
@@ -156,7 +261,7 @@ export default function LoginPage() {
               </div>
 
               <Button type="submit" className="w-full" size="lg" loading={loading}>
-                Sign in
+                {mode === "login" ? "Sign in" : "Create Student Account"}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </form>

@@ -1,4 +1,6 @@
 export type UserRole = "professor" | "student";
+export type StudentClassName = "IOT A" | "IOT B";
+export const AVAILABLE_CLASSES: StudentClassName[] = ["IOT A", "IOT B"];
 
 export interface User {
   id: number;
@@ -6,6 +8,7 @@ export interface User {
   email: string;
   role: UserRole;
   roll_number?: string | null;
+  class_name?: string | null;
 }
 
 export interface RubricCriterion {
@@ -75,6 +78,7 @@ export interface ScriptSummary {
   student_name: string;
   student_email: string;
   roll_number?: string | null;
+  class_name?: string | null;
   page_count: number;
   status: "uploaded" | "processing" | "needs_review" | "approved" | "failed" | string;
   error?: string | null;
@@ -150,6 +154,7 @@ export interface ScriptDetailProfessor {
   student_name: string;
   student_email: string;
   roll_number?: string | null;
+  class_name?: string | null;
   page_count: number;
   status: string;
   error?: string | null;
@@ -209,6 +214,37 @@ export interface ConsistencyCheckResponse {
   checked_pairs: number;
   flags: ConsistencyFlag[];
   note: string;
+}
+
+export interface ClassTopicWeakness {
+  topic: string;
+  obtained_marks: number;
+  max_marks: number;
+  percentage: number;
+  classification: "Weak" | "Developing" | "Strong";
+  answer_count: number;
+}
+
+export interface ClassPerformance {
+  class_name: string;
+  enrolled_count: number;
+  script_count: number;
+  evaluated_count: number;
+  approved_count: number;
+  average_marks: number;
+  average_percentage: number;
+  max_marks: number;
+  highest_percentage: number;
+  lowest_percentage: number;
+  weak_topics: ClassTopicWeakness[];
+  topics: ClassTopicWeakness[];
+}
+
+export interface ExamClassAnalytics {
+  exam_id: number;
+  exam_title: string;
+  available_classes: string[];
+  classes: ClassPerformance[];
 }
 
 // --- Student types (sanitized) ---

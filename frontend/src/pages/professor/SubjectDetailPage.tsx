@@ -119,6 +119,7 @@ export default function SubjectDetailPage() {
                 className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"
               >
                 <span className="font-semibold text-slate-900">{s.name}</span>
+                {s.class_name && <Badge tone="info">{s.class_name}</Badge>}
                 {s.roll_number && (
                   <span className="text-[11px] text-slate-500">{s.roll_number}</span>
                 )}

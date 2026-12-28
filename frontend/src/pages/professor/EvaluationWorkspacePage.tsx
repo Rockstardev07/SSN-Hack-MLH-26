@@ -195,6 +195,11 @@ export default function EvaluationWorkspacePage() {
               <h1 className="truncate font-display text-sm font-bold text-slate-900 sm:text-base">
                 {script.student_name}
               </h1>
+              {script.class_name && (
+                <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200/80">
+                  {script.class_name}
+                </span>
+              )}
               {script.roll_number && (
                 <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-medium text-slate-600">
                   {script.roll_number}
