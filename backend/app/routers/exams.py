@@ -8,8 +8,11 @@ from ..ai import check_consistency as ai_check_consistency
 from ..auth import require_professor
 from ..contracts import (
     ActivityItemOut,
+    ClassPerformanceOut,
+    ClassTopicWeaknessOut,
     ConsistencyCheckResponse,
     ConsistencyFlagItem,
+    ExamClassAnalyticsOut,
     ExamDetailOut,
     ExamSummaryOut,
     ProfessorDashboardOut,
@@ -18,9 +21,10 @@ from ..contracts import (
     ScriptSummaryOut,
 )
 from ..db import get_session
-from ..models import Answer, Audit, Exam, Question, Script, Subject, User
+from ..models import Answer, Audit, Exam, Question, Script, Subject, SubjectStudent, User
 from ..services.file_service import resolve_stored_path, save_upload
 from ..services.job_service import run_exam_extraction_job
+from ..services.progress_service import classify_topic
 
 router = APIRouter(tags=["exams"])
 
@@ -224,6 +228,7 @@ def get_exam(
                 student_name=student.name if student else "Unknown",
                 student_email=student.email if student else "",
                 roll_number=s.roll_number or (student.roll_number if student else None),
+                class_name=student.class_name if student else None,
                 page_count=s.page_count,
                 status=s.status,
                 error=s.error,
@@ -468,4 +473,118 @@ def run_consistency_check(
         exam_id=exam_id,
         checked_pairs=checked_pairs,
         flags=flags,
+    )
+
+
+@router.get("/exams/{exam_id}/class-analytics", response_model=ExamClassAnalyticsOut)
+def get_exam_class_analytics(
+    exam_id: int,
+    prof: User = Depends(require_professor),
+    db: DBSession = Depends(get_session),
+):
+    exam = _get_owned_exam(db, exam_id, prof)
+    questions = db.exec(
+        select(Question).where(Question.exam_id == exam_id).order_by(Question.id.asc())
+    ).all()
+    q_map = {q.id: q for q in questions if q.id is not None}
+    max_exam_marks = round(sum(float(q.max_marks) for q in questions), 1)
+
+    scripts = db.exec(select(Script).where(Script.exam_id == exam_id)).all()
+
+    # Determine enrolled students per class (from subject enrollments if exam belongs to a subject)
+    enrolled_by_class: dict[str, set[int]] = {}
+    if exam.subject_id is not None:
+        enrollments = db.exec(
+            select(SubjectStudent).where(SubjectStudent.subject_id == exam.subject_id)
+        ).all()
+        e_ids = [e.student_id for e in enrollments]
+        if e_ids:
+            enrolled_students = db.exec(
+                select(User).where(User.id.in_(e_ids), User.role == "student")
+            ).all()
+            for st in enrolled_students:
+                cname = st.class_name or "Unassigned"
+                enrolled_by_class.setdefault(cname, set()).add(st.id)  # type: ignore[arg-type]
+
+    # Group scripts by student's class
+    scripts_by_class: dict[str, list[Script]] = {}
+    for s in scripts:
+        st = db.get(User, s.student_id)
+        cname = (st.class_name if st else None) or "Unassigned"
+        scripts_by_class.setdefault(cname, []).append(s)
+
+    all_class_names = sorted(set(enrolled_by_class.keys()) | set(scripts_by_class.keys()))
+    class_outs: list[ClassPerformanceOut] = []
+
+    for cname in all_class_names:
+        c_scripts = scripts_by_class.get(cname, [])
+        evaluated = [s for s in c_scripts if s.status in {"needs_review", "approved"}]
+        approved_count = sum(1 for s in c_scripts if s.status == "approved")
+
+        pcts: list[float] = []
+        totals: list[float] = []
+        topic_stats: dict[str, dict[str, float]] = {}
+
+        for s in evaluated:
+            answers = db.exec(select(Answer).where(Answer.script_id == s.id)).all()
+            s_total = 0.0
+            s_max = 0.0
+            for a in answers:
+                q = q_map.get(a.question_id)
+                if not q:
+                    continue
+                fm = float(a.final_marks)
+                mm = float(q.max_marks)
+                s_total += fm
+                s_max += mm
+                topics = list(q.topics) if q.topics else ["General"]
+                for t in topics:
+                    bucket = topic_stats.setdefault(t, {"obtained": 0.0, "max": 0.0, "count": 0.0})
+                    bucket["obtained"] += fm
+                    bucket["max"] += mm
+                    bucket["count"] += 1.0
+            denom = s_max if s_max > 0 else max_exam_marks
+            totals.append(s_total)
+            pcts.append(round((s_total / denom) * 100.0, 1) if denom > 0 else 0.0)
+
+        topic_outs: list[ClassTopicWeaknessOut] = []
+        for t_name, st_vals in topic_stats.items():
+            t_max = st_vals["max"]
+            t_obt = st_vals["obtained"]
+            t_pct = round((t_obt / t_max) * 100.0, 1) if t_max > 0 else 0.0
+            topic_outs.append(
+                ClassTopicWeaknessOut(
+                    topic=t_name,
+                    obtained_marks=round(t_obt, 1),
+                    max_marks=round(t_max, 1),
+                    percentage=t_pct,
+                    classification=classify_topic(t_pct),
+                    answer_count=int(st_vals["count"]),
+                )
+            )
+        topic_outs.sort(key=lambda x: x.percentage)
+        weak_topics = [t for t in topic_outs if t.classification == "Weak"]
+
+        class_outs.append(
+            ClassPerformanceOut(
+                class_name=cname,
+                enrolled_count=len(enrolled_by_class.get(cname, set())),
+                script_count=len(c_scripts),
+                evaluated_count=len(evaluated),
+                approved_count=approved_count,
+                average_marks=round(sum(totals) / len(totals), 1) if totals else 0.0,
+                average_percentage=round(sum(pcts) / len(pcts), 1) if pcts else 0.0,
+                max_marks=max_exam_marks,
+                highest_percentage=max(pcts) if pcts else 0.0,
+                lowest_percentage=min(pcts) if pcts else 0.0,
+                weak_topics=weak_topics,
+                topics=topic_outs,
+            )
+        )
+
+    return ExamClassAnalyticsOut(
+        exam_id=exam_id,
+        exam_title=exam.title,
+        available_classes=all_class_names,
+        classes=class_outs,
     )

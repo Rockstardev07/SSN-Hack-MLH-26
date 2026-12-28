@@ -37,9 +37,15 @@ def _ensure_migrations() -> None:
     if not DATABASE_URL.startswith("sqlite"):
         return
     with engine.begin() as conn:
-        cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(exam)").fetchall()]
-        if "subject_id" not in cols:
+        exam_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(exam)").fetchall()]
+        if "subject_id" not in exam_cols:
             conn.exec_driver_sql("ALTER TABLE exam ADD COLUMN subject_id INTEGER REFERENCES subject(id) ON DELETE SET NULL")
+        user_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(user)").fetchall()]
+        if "class_name" not in user_cols:
+            conn.exec_driver_sql("ALTER TABLE user ADD COLUMN class_name TEXT")
+        # Backfill demo students' classes if unset
+        conn.exec_driver_sql("UPDATE user SET class_name = 'IOT A' WHERE email = 'arjun@demo.edu' AND (class_name IS NULL OR class_name = '')")
+        conn.exec_driver_sql("UPDATE user SET class_name = 'IOT B' WHERE email = 'meera@demo.edu' AND (class_name IS NULL OR class_name = '')")
 
 
 def init_db() -> None:

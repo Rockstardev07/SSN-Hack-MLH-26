@@ -19,6 +19,7 @@ DEMO_USERS = [
         "password": "demo1234",
         "role": "student",
         "roll_number": "CS24-101",
+        "class_name": "IOT A",
     },
     {
         "name": "Meera Iyer",
@@ -26,6 +27,7 @@ DEMO_USERS = [
         "password": "demo1234",
         "role": "student",
         "roll_number": "CS24-102",
+        "class_name": "IOT B",
     },
 ]
 
@@ -52,6 +54,7 @@ def seed_demo_data(db: DBSession) -> None:
                 password_hash=hash_password(entry["password"]),
                 role=entry["role"],
                 roll_number=entry["roll_number"],
+                class_name=entry.get("class_name"),
             )
         )
     db.commit()

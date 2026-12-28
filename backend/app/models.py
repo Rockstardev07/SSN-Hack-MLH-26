@@ -17,6 +17,7 @@ class User(SQLModel, table=True):
     password_hash: str
     role: str = Field(index=True)  # "professor" or "student"
     roll_number: Optional[str] = Field(default=None, index=True)
+    class_name: Optional[str] = Field(default=None, index=True)  # e.g. "IOT A", "IOT B"
 
     sessions: list["Session"] = Relationship(
         back_populates="user",

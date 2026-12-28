@@ -19,9 +19,20 @@ def validate_mark_value(value: float, max_marks: float, label: str = "marks") ->
 
 
 # --- Auth ---
+AVAILABLE_CLASSES: list[str] = ["IOT A", "IOT B"]
+
+
 class LoginRequest(BaseModel):
     email: str
     password: str
+
+
+class RegisterStudentRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=180)
+    password: str = Field(min_length=6, max_length=128)
+    roll_number: str = Field(min_length=2, max_length=40)
+    class_name: Literal["IOT A", "IOT B"]
 
 
 class UserOut(BaseModel):
@@ -30,6 +41,7 @@ class UserOut(BaseModel):
     email: str
     role: Literal["professor", "student"]
     roll_number: Optional[str] = None
+    class_name: Optional[str] = None
 
 
 class LoginResponse(BaseModel):
@@ -152,6 +164,7 @@ class ScriptSummaryOut(BaseModel):
     student_name: str
     student_email: str
     roll_number: Optional[str] = None
+    class_name: Optional[str] = None
     page_count: int
     status: str
     error: Optional[str] = None
@@ -221,6 +234,7 @@ class ScriptDetailProfessorOut(BaseModel):
     student_name: str
     student_email: str
     roll_number: Optional[str] = None
+    class_name: Optional[str] = None
     page_count: int
     status: str
     error: Optional[str] = None
@@ -289,6 +303,38 @@ class ConsistencyCheckResponse(BaseModel):
     checked_pairs: int
     flags: list[ConsistencyFlagItem]
     note: str = "Consistency checks only flag potential discrepancies and never modify marks automatically."
+
+
+# --- Class Analytics & Weak Topics ---
+class ClassTopicWeaknessOut(BaseModel):
+    topic: str
+    obtained_marks: float
+    max_marks: float
+    percentage: float
+    classification: Literal["Weak", "Developing", "Strong"]
+    answer_count: int
+
+
+class ClassPerformanceOut(BaseModel):
+    class_name: str
+    enrolled_count: int
+    script_count: int
+    evaluated_count: int
+    approved_count: int
+    average_marks: float
+    average_percentage: float
+    max_marks: float
+    highest_percentage: float
+    lowest_percentage: float
+    weak_topics: list[ClassTopicWeaknessOut] = Field(default_factory=list)
+    topics: list[ClassTopicWeaknessOut] = Field(default_factory=list)
+
+
+class ExamClassAnalyticsOut(BaseModel):
+    exam_id: int
+    exam_title: str
+    available_classes: list[str]
+    classes: list[ClassPerformanceOut]
 
 
 # --- Student Module (strictly sanitized — NO answer keys, NO suggested_marks, NO expected_points before grading) ---

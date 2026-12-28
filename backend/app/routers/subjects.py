@@ -64,6 +64,7 @@ def _build_subject_detail(db: DBSession, subj: Subject) -> SubjectDetailOut:
                 email=s.email,
                 role="student",
                 roll_number=s.roll_number,
+                class_name=s.class_name,
             )
             for s in students
         ],
