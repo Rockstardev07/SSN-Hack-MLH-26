@@ -247,6 +247,37 @@ export default function ExamDetailPage() {
     }
   };
 
+  const uploadedStudentIds = new Set((exam?.scripts || []).map((s) => s.student_id));
+  const availableClasses = Array.from(
+    new Set([
+      ...students.map((s) => s.class_name).filter((c): c is string => Boolean(c)),
+      ...(exam?.scripts || []).map((s) => s.class_name).filter((c): c is string => Boolean(c)),
+    ])
+  ).sort();
+  const availableStudents = students.filter(
+    (s) =>
+      !uploadedStudentIds.has(s.id) &&
+      (classFilter === "ALL" || s.class_name === classFilter)
+  );
+  const filteredScripts = (exam?.scripts || []).filter(
+    (s) => classFilter === "ALL" || s.class_name === classFilter
+  );
+
+  // Keep selectedStudentId & rollNumber synced whenever availableStudents changes (e.g. after upload or class filter)
+  useEffect(() => {
+    if (!exam) return;
+    if (availableStudents.length === 0) {
+      if (selectedStudentId !== "") setSelectedStudentId("");
+      return;
+    }
+    const stillAvailable = availableStudents.some((s) => String(s.id) === selectedStudentId);
+    if (!stillAvailable) {
+      const next = availableStudents[0];
+      setSelectedStudentId(String(next.id));
+      setRollNumber(next.roll_number || "");
+    }
+  }, [exam, availableStudents, selectedStudentId]);
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -267,22 +298,6 @@ export default function ExamDetailPage() {
       />
     );
   }
-
-  const uploadedStudentIds = new Set(exam.scripts.map((s) => s.student_id));
-  const availableClasses = Array.from(
-    new Set([
-      ...students.map((s) => s.class_name).filter((c): c is string => Boolean(c)),
-      ...exam.scripts.map((s) => s.class_name).filter((c): c is string => Boolean(c)),
-    ])
-  ).sort();
-  const availableStudents = students.filter(
-    (s) =>
-      !uploadedStudentIds.has(s.id) &&
-      (classFilter === "ALL" || s.class_name === classFilter)
-  );
-  const filteredScripts = exam.scripts.filter(
-    (s) => classFilter === "ALL" || s.class_name === classFilter
-  );
 
   return (
     <div className="space-y-6">
