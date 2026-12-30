@@ -35,20 +35,20 @@ function StatCard({
   label: string;
   value: number;
   icon: any;
-  tone: "indigo" | "slate" | "amber" | "emerald";
+  tone: "navy" | "stone" | "amber" | "forest";
 }) {
   const toneCls = {
-    indigo: "bg-indigo-50 text-indigo-600",
-    slate: "bg-slate-100 text-slate-600",
-    amber: "bg-amber-50 text-amber-600",
-    emerald: "bg-emerald-50 text-emerald-600",
+    navy: "border border-champagne/35 bg-navy text-champagne",
+    stone: "border border-stone bg-ivory text-navy",
+    amber: "border border-amber/25 bg-amber/10 text-amber",
+    forest: "border border-forest/25 bg-forest/10 text-forest",
   }[tone];
   return (
     <Card className="p-5 transition-shadow hover:shadow-soft">
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-xs font-medium text-slate-500">{label}</p>
-          <p className="mt-2 font-display text-2xl font-bold tracking-tight text-slate-900">
+          <p className="text-xs font-medium text-ink/65">{label}</p>
+          <p className="mt-2 font-display text-2xl font-semibold tracking-tight text-navy">
             {value}
           </p>
         </div>
@@ -91,18 +91,18 @@ export default function ProfessorDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone/80 pb-4">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-navy sm:text-[1.75rem]">
             Welcome back, {user?.name?.split(" ").slice(0, 2).join(" ")}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-ink/70">
             Manage examinations, review AI-evaluated scripts, and approve final grades.
           </p>
         </div>
         <Button onClick={() => setModalOpen(true)} size="lg">
           <Plus className="h-4 w-4" />
-          Create Examination
+          Create examination
         </Button>
       </div>
 
@@ -117,10 +117,10 @@ export default function ProfessorDashboardPage() {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard label="Total Examinations" value={data?.total_exams ?? 0} icon={FileText} tone="indigo" />
-          <StatCard label="Uploaded Scripts" value={data?.total_scripts ?? 0} icon={FileUp} tone="slate" />
-          <StatCard label="Awaiting Review" value={data?.awaiting_review ?? 0} icon={Clock} tone="amber" />
-          <StatCard label="Approved Evaluations" value={data?.approved_evaluations ?? 0} icon={CheckCircle2} tone="emerald" />
+          <StatCard label="Total examinations" value={data?.total_exams ?? 0} icon={FileText} tone="navy" />
+          <StatCard label="Uploaded scripts" value={data?.total_scripts ?? 0} icon={FileUp} tone="stone" />
+          <StatCard label="Awaiting review" value={data?.awaiting_review ?? 0} icon={Clock} tone="amber" />
+          <StatCard label="Approved evaluations" value={data?.approved_evaluations ?? 0} icon={CheckCircle2} tone="forest" />
         </div>
       )}
 
@@ -129,8 +129,8 @@ export default function ProfessorDashboardPage() {
         <Card className="p-5 lg:col-span-3">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Evaluation Progress by Subject</h2>
-              <p className="text-xs text-slate-500">Uploaded scripts vs approved evaluations</p>
+              <h2 className="font-display text-base font-semibold text-navy">Evaluation progress by subject</h2>
+              <p className="text-xs text-ink/65">Uploaded scripts vs approved evaluations</p>
             </div>
           </div>
           <div className="h-60 w-full">
@@ -139,29 +139,30 @@ export default function ProfessorDashboardPage() {
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} barGap={6}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#DDD6C8" vertical={false} />
                   <XAxis
                     dataKey="subject"
-                    tick={{ fill: "#64748b", fontSize: 11 }}
+                    tick={{ fill: "#1C2430", fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     allowDecimals={false}
-                    tick={{ fill: "#64748b", fontSize: 11 }}
+                    tick={{ fill: "#1C2430", fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
                     contentStyle={{
+                      backgroundColor: "#FFFDF9",
                       borderRadius: 10,
-                      border: "1px solid #e2e8f0",
-                      boxShadow: "0 4px 12px rgba(15,23,42,0.08)",
+                      border: "1px solid #DDD6C8",
+                      boxShadow: "0 4px 12px rgba(15,31,56,0.08)",
                       fontSize: 12,
                     }}
                   />
-                  <Bar dataKey="scripts" name="Total Scripts" fill="#6366f1" radius={[6, 6, 0, 0]} maxBarSize={44} />
-                  <Bar dataKey="approved" name="Approved" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={44} />
+                  <Bar dataKey="scripts" name="Total scripts" fill="#0F1F38" radius={[6, 6, 0, 0]} maxBarSize={44} />
+                  <Bar dataKey="approved" name="Approved" fill="#2F6B4F" radius={[6, 6, 0, 0]} maxBarSize={44} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -170,8 +171,8 @@ export default function ProfessorDashboardPage() {
 
         <Card className="flex flex-col p-5 lg:col-span-2">
           <div className="mb-4 flex items-center gap-2">
-            <Activity className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-sm font-semibold text-slate-900">Recent Evaluation Activity</h2>
+            <Activity className="h-4 w-4 text-navy" />
+            <h2 className="font-display text-base font-semibold text-navy">Recent evaluation activity</h2>
           </div>
           {loading ? (
             <div className="space-y-3">

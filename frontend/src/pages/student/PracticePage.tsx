@@ -101,15 +101,15 @@ export default function PracticePage() {
       <div>
         <Link
           to={`/student/scripts/${scriptId}`}
-          className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-600"
+          className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-ink/65 hover:text-navy"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Paper & Tutor
+          Back to paper &amp; tutor
         </Link>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-          Personalized AI Practice
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-navy sm:text-[1.75rem]">
+          Personalized AI practice
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-ink/70">
           {script ? `${script.exam_title} · ` : ""}Practice scores are stored separately and never modify official examination marks.
         </p>
       </div>
@@ -118,10 +118,10 @@ export default function PracticePage() {
       {success && <AlertBanner tone="success" message={success} onClose={() => setSuccess(null)} />}
 
       {/* Generator Card */}
-      <Card className="border-indigo-100 bg-gradient-to-br from-white to-indigo-50/40 p-5">
+      <Card className="border-champagne/50 bg-paper p-5">
         <div className="mb-4 flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-indigo-600" />
-          <h2 className="text-sm font-semibold text-slate-900">Generate a Targeted Practice Question</h2>
+          <Sparkles className="h-4 w-4 text-amber" />
+          <h2 className="font-display text-base font-semibold text-navy">Generate a targeted practice question</h2>
         </div>
 
         <div className="grid gap-4 md:grid-cols-4 md:items-end">

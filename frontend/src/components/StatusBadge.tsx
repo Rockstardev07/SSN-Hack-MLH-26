@@ -11,38 +11,38 @@ import { cn } from "../lib/utils";
 const STATUS_MAP: Record<string, { label: string; className: string; icon: any; spin?: boolean }> = {
   uploaded: {
     label: "Uploaded",
-    className: "border-slate-200 bg-slate-100 text-slate-700",
+    className: "border-stone bg-ivory text-ink",
     icon: Upload,
   },
   processing: {
     label: "Processing",
-    className: "border-indigo-200 bg-indigo-50 text-indigo-700",
+    className: "border-navy/25 bg-navy/10 text-navy",
     icon: Loader2,
     spin: true,
   },
   needs_review: {
-    label: "Needs Review",
-    className: "border-amber-200 bg-amber-50 text-amber-800",
+    label: "Needs review",
+    className: "border-amber/30 bg-amber/10 text-amber",
     icon: Clock,
   },
   reviewed: {
     label: "Reviewed",
-    className: "border-sky-200 bg-sky-50 text-sky-700",
+    className: "border-navy/25 bg-champagne/20 text-navy",
     icon: CheckCircle2,
   },
   approved: {
     label: "Approved",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    className: "border-forest/30 bg-forest/10 text-forest",
     icon: CheckCircle2,
   },
   ready: {
     label: "Ready",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    className: "border-forest/30 bg-forest/10 text-forest",
     icon: CheckCircle2,
   },
   failed: {
     label: "Failed",
-    className: "border-rose-200 bg-rose-50 text-rose-700",
+    className: "border-burgundy/30 bg-burgundy/10 text-burgundy",
     icon: XCircle,
   },
 };
@@ -50,14 +50,14 @@ const STATUS_MAP: Record<string, { label: string; className: string; icon: any; 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   const cfg = STATUS_MAP[status] || {
     label: status.replace(/_/g, " "),
-    className: "border-slate-200 bg-slate-100 text-slate-700",
+    className: "border-stone bg-ivory text-ink",
     icon: AlertTriangle,
   };
   const Icon = cfg.icon;
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold capitalize",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold",
         cfg.className,
         className
       )}
@@ -71,10 +71,10 @@ export function StatusBadge({ status, className }: { status: string; className?:
 export function TopicBadge({ classification }: { classification: "Weak" | "Developing" | "Strong" }) {
   const style =
     classification === "Weak"
-      ? "border-rose-200 bg-rose-50 text-rose-700"
+      ? "border-burgundy/30 bg-burgundy/10 text-burgundy"
       : classification === "Developing"
-        ? "border-amber-200 bg-amber-50 text-amber-800"
-        : "border-emerald-200 bg-emerald-50 text-emerald-700";
+        ? "border-amber/30 bg-amber/10 text-amber"
+        : "border-forest/30 bg-forest/10 text-forest";
   return (
     <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", style)}>
       {classification}

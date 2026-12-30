@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -27,6 +28,7 @@ import {
   Label,
   Skeleton,
   Textarea,
+  Toast,
 } from "../../components/ui/primitives";
 
 export default function EvaluationWorkspacePage() {
@@ -45,6 +47,8 @@ export default function EvaluationWorkspacePage() {
   const [saving, setSaving] = useState(false);
   const [approving, setApproving] = useState(false);
   const [confirmApproveOpen, setConfirmApproveOpen] = useState(false);
+  const [justApproved, setJustApproved] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [showAudit, setShowAudit] = useState(false);
   const [banner, setBanner] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
 
@@ -126,6 +130,7 @@ export default function EvaluationWorkspacePage() {
         return { ...prev, answers, total_final_marks: Math.round(total_final_marks * 10) / 10 };
       });
       setBanner({ tone: "success", text: `Saved ${updated.question_number} evaluation and logged audit entry.` });
+      setToastMsg(`Saved ${updated.question_number} evaluation`);
     } catch (err: any) {
       setBanner({ tone: "error", text: err?.message || "Failed to save answer update." });
     } finally {
@@ -141,6 +146,9 @@ export default function EvaluationWorkspacePage() {
       const updated = await api.approveScript(script.id);
       setScript(updated);
       setConfirmApproveOpen(false);
+      setJustApproved(true);
+      setTimeout(() => setJustApproved(false), 1800);
+      setToastMsg("Evaluation approved and published");
       setBanner({ tone: "success", text: "Evaluation approved and published to the student! Script is now locked." });
     } catch (err: any) {
       setBanner({ tone: "error", text: err?.message || "Failed to approve evaluation." });
@@ -179,35 +187,35 @@ export default function EvaluationWorkspacePage() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-slate-50">
+    <div className="flex h-full flex-col overflow-hidden bg-ivory text-ink">
       {/* Sticky Top Action Bar */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-stone bg-paper px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             to={`/professor/exams/${script.exam_id}`}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
-            title="Back to Examination"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone bg-ivory text-navy hover:border-navy/40"
+            title="Back to examination"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate font-display text-sm font-bold text-slate-900 sm:text-base">
+              <h1 className="truncate font-display text-base font-semibold text-navy sm:text-lg">
                 {script.student_name}
               </h1>
               {script.class_name && (
-                <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200/80">
+                <span className="rounded bg-navy/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-navy ring-1 ring-inset ring-navy/20">
                   {script.class_name}
                 </span>
               )}
               {script.roll_number && (
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-medium text-slate-600">
+                <span className="rounded border border-stone bg-ivory px-1.5 py-0.5 text-[10.5px] font-medium text-ink/75">
                   {script.roll_number}
                 </span>
               )}
               <StatusBadge status={script.status} />
             </div>
-            <p className="truncate text-xs text-slate-500">
+            <p className="truncate text-xs text-ink/65">
               {script.exam_title} · {script.subject}
             </p>
           </div>
@@ -215,9 +223,9 @@ export default function EvaluationWorkspacePage() {
 
         <div className="flex flex-wrap items-center gap-3">
           {script.answers.length > 0 && (
-            <div className="hidden items-center gap-2 rounded-lg bg-slate-100 px-3 py-1.5 text-xs sm:flex">
-              <span className="text-slate-500">Total:</span>
-              <span className="font-bold text-slate-900">
+            <div className="hidden items-center gap-2 rounded-lg border border-stone bg-ivory px-3 py-1.5 text-xs sm:flex">
+              <span className="text-ink/65">Total:</span>
+              <span className="font-bold text-navy">
                 {formatMarks(script.total_final_marks)} / {formatMarks(script.max_marks)}
               </span>
             </div>
@@ -226,13 +234,13 @@ export default function EvaluationWorkspacePage() {
           {script.status === "uploaded" && (
             <Button size="sm" onClick={() => handleEvaluateOrRetry(false)}>
               <Play className="h-3.5 w-3.5" />
-              Start AI Evaluation
+              Start AI evaluation
             </Button>
           )}
           {script.status === "failed" && (
             <Button size="sm" variant="outline" onClick={() => handleEvaluateOrRetry(true)}>
               <RefreshCw className="h-3.5 w-3.5" />
-              Retry Evaluation
+              Retry evaluation
             </Button>
           )}
           {script.status === "needs_review" && (
@@ -243,18 +251,23 @@ export default function EvaluationWorkspacePage() {
               </Button>
               <Button size="sm" variant="success" onClick={() => setConfirmApproveOpen(true)}>
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Approve & Publish
+                Approve & publish
               </Button>
             </>
           )}
           {isLocked && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-              <Lock className="h-3.5 w-3.5" />
-              Approved & Locked
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-forest/35 bg-forest/10 px-3 py-1.5 text-xs font-semibold text-forest transition-all duration-200">
+              {justApproved ? (
+                <Check className="h-3.5 w-3.5 animate-bounce" />
+              ) : (
+                <Lock className="h-3.5 w-3.5" />
+              )}
+              {justApproved ? "Approved!" : "Approved & locked"}
             </span>
           )}
         </div>
       </header>
+      {toastMsg && <Toast message={toastMsg} onClose={() => setToastMsg(null)} />}
 
       {banner && (
         <div className="shrink-0 px-4 pt-3 sm:px-6">

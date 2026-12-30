@@ -18,7 +18,7 @@ import { formatMarks } from "../../lib/utils";
 import type { ChatMessage, StudentAnswer, StudentScriptDetail } from "../../types";
 import { PdfPageViewer } from "../../components/PdfPageViewer";
 import { ReevaluationModal } from "../../components/ReevaluationModal";
-import { AlertBanner, Button, Skeleton } from "../../components/ui/primitives";
+import { AlertBanner, Button, Skeleton, TypingDots } from "../../components/ui/primitives";
 
 export default function StudentScriptViewerPage() {
   const { id } = useParams();
@@ -169,47 +169,49 @@ export default function StudentScriptViewerPage() {
   }
 
   const tutorPanel = (
-    <div className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <div className="animate-slide-in-right flex h-full flex-col overflow-hidden rounded-xl border border-stone bg-paper shadow-paper">
       {/* Tutor Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-gradient-to-r from-indigo-50/80 to-violet-50/60 px-4 py-3">
+      <div className="flex shrink-0 items-center justify-between border-b border-stone bg-navy px-4 py-3 text-ivory">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-champagne/50 bg-white/10 text-champagne shadow-sm">
             <Bot className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="font-display text-sm font-bold text-slate-900">EduLens AI Tutor</h2>
-            <p className="text-[11px] text-slate-500">
+            <h2 className="font-display text-sm font-semibold text-ivory">EduLens AI tutor</h2>
+            <p className="text-[11px] text-ivory/70">
               {activeAns
-                ? `Context: ${activeAns.question_number} · ${activeAns.topics[0] || script.subject}`
+                ? `Linked to ${activeAns.question_number} · ${activeAns.topics[0] || script.subject}`
                 : "Ask about any mistake or concept"}
             </p>
           </div>
         </div>
         <Link to={`/student/practice/${script.script_id}`}>
-          <Button size="sm" variant="outline" className="h-7 bg-white text-[11px]">
-            <Sparkles className="h-3 w-3 text-indigo-600" />
+          <Button size="sm" variant="secondary" className="h-7 text-[11px]">
+            <Sparkles className="h-3 w-3 text-amber" />
             Practice
           </Button>
         </Link>
       </div>
 
       {/* Chat Messages */}
-      <div className="slim-scroll flex-1 space-y-3 overflow-y-auto bg-slate-50/40 p-4">
+      <div className="slim-scroll flex-1 space-y-3 overflow-y-auto bg-ivory/60 p-4">
         {messages.map((msg) => {
           const isStudent = msg.role === "student";
           return (
             <div key={msg.id} className={`flex gap-2.5 ${isStudent ? "flex-row-reverse" : ""}`}>
               <div
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${
-                  isStudent ? "bg-slate-900 text-white" : "bg-indigo-100 text-indigo-700"
+                  isStudent
+                    ? "bg-navy text-champagne"
+                    : "border border-champagne/40 bg-champagne/20 text-navy"
                 }`}
               >
                 {isStudent ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
               </div>
               <div className={`max-w-[85%] space-y-1 ${isStudent ? "items-end" : ""}`}>
                 {msg.references?.selected_text && (
-                  <div className="rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1.5 text-[11px] text-indigo-800">
-                    <span className="font-semibold">
+                  <div className="champagne-wash rounded-lg px-2.5 py-1.5 text-[11px] text-ink">
+                    <span className="font-semibold text-navy">
                       About {msg.references.question_number || "feedback"}:
                     </span>{" "}
                     “{msg.references.selected_text.slice(0, 140)}”
@@ -218,8 +220,8 @@ export default function StudentScriptViewerPage() {
                 <div
                   className={`rounded-2xl px-3.5 py-2.5 ${
                     isStudent
-                      ? "bg-indigo-600 text-[13px] text-white"
-                      : "border border-slate-200 bg-white shadow-sm"
+                      ? "bg-navy text-[13px] text-ivory shadow-card"
+                      : "border border-stone bg-paper shadow-card"
                   }`}
                 >
                   {isStudent ? (
@@ -237,11 +239,12 @@ export default function StudentScriptViewerPage() {
 
         {sending && (
           <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-indigo-700">
+            <div className="flex h-7 w-7 items-center justify-center rounded-full border border-champagne/40 bg-champagne/20 text-navy">
               <Bot className="h-3.5 w-3.5" />
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs text-slate-500">
-              Thinking through your question...
+            <div className="flex items-center gap-2 rounded-2xl border border-stone bg-paper px-4 py-2.5 text-xs text-ink/70">
+              <TypingDots />
+              <span>Thinking</span>
             </div>
           </div>
         )}
@@ -249,14 +252,14 @@ export default function StudentScriptViewerPage() {
       </div>
 
       {/* Follow-up suggestions */}
-      <div className="flex shrink-0 gap-1.5 overflow-x-auto border-t border-slate-100 bg-white px-3 py-2">
+      <div className="flex shrink-0 gap-1.5 overflow-x-auto border-t border-stone bg-paper px-3 py-2">
         {followUps.map((s) => (
           <button
             key={s}
             type="button"
             disabled={sending}
             onClick={() => sendMessage(s)}
-            className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+            className="shrink-0 rounded-full border border-stone bg-ivory px-2.5 py-1 text-[11px] font-medium text-ink transition-colors hover:border-champagne hover:bg-champagne/15 hover:text-navy"
           >
             {s}
           </button>
@@ -313,28 +316,28 @@ export default function StudentScriptViewerPage() {
   );
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-slate-50">
+    <div className="flex h-full flex-col overflow-hidden bg-ivory text-ink">
       {/* Top Bar */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-stone bg-paper px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             to="/student/results"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone bg-ivory text-navy hover:border-navy/40"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate font-display text-sm font-bold text-slate-900 sm:text-base">
+            <h1 className="truncate font-display text-base font-semibold text-navy sm:text-lg">
               {script.exam_title}
             </h1>
-            <p className="truncate text-xs text-slate-500">
+            <p className="truncate text-xs text-ink/65">
               {script.subject} · Select any feedback text to click <b>Ask about this</b>
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
-            Official Score: {formatMarks(script.total_marks)} / {formatMarks(script.max_marks)} ({script.percentage}%)
+          <div className="rounded-lg border border-champagne/45 bg-champagne/15 px-3 py-1.5 text-xs font-bold text-navy">
+            Official score: {formatMarks(script.total_marks)} / {formatMarks(script.max_marks)} ({script.percentage}%)
           </div>
           <Button
             size="sm"
@@ -344,14 +347,14 @@ export default function StudentScriptViewerPage() {
             <RotateCcw className="h-3.5 w-3.5" />
             {script.reevaluation
               ? script.reevaluation.status === "resolved"
-                ? "Re-evaluation Resolved"
-                : "Re-evaluation Pending"
-              : "Request Re-evaluation"}
+                ? "Re-evaluation resolved"
+                : "Re-evaluation pending"
+              : "Request re-evaluation"}
           </Button>
           <Link to={`/student/practice/${script.script_id}`} className="hidden sm:block">
             <Button size="sm" variant="outline">
-              <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-              Practice Weak Topics
+              <Sparkles className="h-3.5 w-3.5 text-amber" />
+              Practice weak topics
             </Button>
           </Link>
         </div>
@@ -395,10 +398,10 @@ export default function StudentScriptViewerPage() {
             </div>
           )}
 
-          {/* Question-Wise Feedback Cards */}
+          {/* Question-Wise Marked Paper Cards (Signature: paper surface + right-margin marks + champagne feedback wash) */}
           <div className="space-y-3 pb-4">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Question-Wise Evaluation & Feedback
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-ink/60">
+              Marked answer sheet &amp; feedback
             </h2>
             {script.answers.map((ans) => {
               const isSelected = ans.id === activeAns?.id;
@@ -410,15 +413,16 @@ export default function StudentScriptViewerPage() {
                     setActiveAnswerId(ans.id);
                     if (ans.page_references?.length) setPage(ans.page_references[0]);
                   }}
-                  className={`cursor-pointer rounded-xl border p-4 transition-all ${
+                  className={`flex cursor-pointer overflow-hidden rounded-xl border bg-paper transition-all duration-150 ${
                     isSelected
-                      ? "border-indigo-400 bg-white shadow-soft ring-1 ring-indigo-200"
-                      : "border-slate-200 bg-white hover:border-slate-300"
+                      ? "border-champagne shadow-paper ring-1 ring-champagne/40"
+                      : "border-stone shadow-card hover:border-navy/35"
                   }`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                  {/* Main Paper Body */}
+                  <div className="min-w-0 flex-1 p-4">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-bold text-indigo-700">
+                      <span className="rounded-md bg-navy px-2 py-0.5 text-xs font-bold text-ivory">
                         {ans.question_number}
                       </span>
                       {ans.topics.map((t) => (
@@ -426,74 +430,89 @@ export default function StudentScriptViewerPage() {
                           key={t}
                           className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                             ans.weak_topics.includes(t)
-                              ? "bg-rose-50 text-rose-700"
-                              : "bg-slate-100 text-slate-600"
+                              ? "border border-burgundy/25 bg-burgundy/10 text-burgundy"
+                              : "border border-stone bg-ivory text-ink/80"
                           }`}
                         >
                           {t}
                         </span>
                       ))}
                       {isWeak && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10.5px] font-semibold text-rose-700">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-burgundy/25 bg-burgundy/10 px-2 py-0.5 text-[10.5px] font-semibold text-burgundy">
                           <AlertCircle className="h-3 w-3" />
-                          Weak Topic
+                          Weak topic
+                        </span>
+                      )}
+                      {isSelected && (
+                        <span className="ml-auto hidden items-center gap-1 text-[11px] font-semibold text-navy sm:inline-flex">
+                          Linked to tutor →
                         </span>
                       )}
                     </div>
-                    <div className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-900">
-                      {formatMarks(ans.final_marks)} / {formatMarks(ans.max_marks)}
-                    </div>
-                  </div>
 
-                  <p className="mt-2 text-xs font-medium text-slate-700">{ans.question_text}</p>
+                    <p className="mt-2 text-xs font-semibold text-navy">{ans.question_text}</p>
 
-                  {/* Selectable Feedback Box */}
-                  <div
-                    onMouseUp={(e) => {
-                      e.stopPropagation();
-                      handleFeedbackMouseUp(ans);
-                    }}
-                    className="mt-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3"
-                  >
-                    <div className="mb-1 flex items-center justify-between gap-2">
-                      <span className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-500">
-                        Feedback (highlight text to ask tutor)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          triggerAskAbout({
-                            text: ans.final_feedback,
-                            questionId: ans.question_id,
-                            questionNumber: ans.question_number,
-                            topic: ans.topics[0] || script.subject,
-                          });
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-[10.5px] font-semibold text-indigo-700 hover:bg-indigo-100"
-                      >
-                        <MessageSquareQuote className="h-3 w-3" />
-                        Ask about this
-                      </button>
-                    </div>
-                    <p className="select-text text-[13px] leading-relaxed text-slate-800">
-                      {ans.final_feedback}
-                    </p>
-                  </div>
-
-                  {ans.missing_concepts.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-semibold text-amber-700">Missing concepts:</span>
-                      {ans.missing_concepts.map((mc) => (
-                        <span
-                          key={mc}
-                          className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
-                        >
-                          {mc}
+                    {/* Highlighted Feedback in Soft Champagne Wash */}
+                    <div
+                      onMouseUp={(e) => {
+                        e.stopPropagation();
+                        handleFeedbackMouseUp(ans);
+                      }}
+                      className="champagne-wash mt-3 rounded-r-lg p-3"
+                    >
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <span className="text-[10.5px] font-semibold uppercase tracking-wide text-ink/70">
+                          Examiner feedback (highlight text to ask tutor)
                         </span>
-                      ))}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            triggerAskAbout({
+                              text: ans.final_feedback,
+                              questionId: ans.question_id,
+                              questionNumber: ans.question_number,
+                              topic: ans.topics[0] || script.subject,
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-champagne/50 bg-paper px-2 py-0.5 text-[10.5px] font-semibold text-navy transition-colors hover:bg-navy hover:text-ivory"
+                        >
+                          <MessageSquareQuote className="h-3 w-3" />
+                          Ask about this
+                        </button>
+                      </div>
+                      <p className="select-text text-[13px] leading-relaxed text-ink">
+                        {ans.final_feedback}
+                      </p>
                     </div>
-                  )}
+
+                    {ans.missing_concepts.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-amber">Missing concepts:</span>
+                        {ans.missing_concepts.map((mc) => (
+                          <span
+                            key={mc}
+                            className="rounded-md border border-amber/25 bg-amber/10 px-2 py-0.5 text-[11px] font-medium text-amber"
+                          >
+                            {mc}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right-Hand Margin Marks Column */}
+                  <div className="flex w-20 shrink-0 flex-col items-center justify-center border-l border-stone bg-ivory/75 px-2 py-3 text-center">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-ink/55">
+                      Marks
+                    </span>
+                    <span className="mt-1 font-display text-lg font-bold text-navy">
+                      {formatMarks(ans.final_marks)}
+                    </span>
+                    <span className="text-[11px] font-medium text-ink/60">
+                      / {formatMarks(ans.max_marks)}
+                    </span>
+                  </div>
                 </div>
               );
             })}
@@ -506,19 +525,21 @@ export default function StudentScriptViewerPage() {
         </div>
       </div>
 
-      {/* Mobile Expandable Tutor Drawer */}
-      <div className="shrink-0 border-t border-slate-200 bg-white lg:hidden">
+      {/* Mobile Expandable Tutor Bottom Sheet */}
+      <div className="shrink-0 border-t border-stone bg-paper lg:hidden">
         <button
           onClick={() => setMobileTutorOpen((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-3 text-sm font-semibold text-indigo-700"
+          className="flex w-full items-center justify-between px-4 py-3 text-sm font-semibold text-navy"
         >
           <span className="inline-flex items-center gap-2">
-            <Bot className="h-4 w-4" />
-            EduLens AI Tutor
+            <Bot className="h-4 w-4 text-amber" />
+            EduLens AI tutor
           </span>
           {mobileTutorOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
         </button>
-        {mobileTutorOpen && <div className="h-[62vh] p-3 pt-0">{tutorPanel}</div>}
+        {mobileTutorOpen && (
+          <div className="animate-slide-up-sheet h-[62vh] p-3 pt-0">{tutorPanel}</div>
+        )}
       </div>
 
       <ReevaluationModal

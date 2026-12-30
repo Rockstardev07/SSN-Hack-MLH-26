@@ -18,22 +18,48 @@ function FileField({
   onChange: (f: File | null) => void;
   hint: string;
 }) {
+  const [dragging, setDragging] = useState(false);
+
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       <label
         htmlFor={id}
-        className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-sm transition-colors hover:border-indigo-400 hover:bg-indigo-50/30"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          const dropped = e.dataTransfer.files?.[0];
+          if (dropped) onChange(dropped);
+        }}
+        className={`flex cursor-pointer flex-col gap-2 rounded-lg border border-dashed px-3.5 py-2.5 text-sm transition-all duration-150 ${
+          dragging
+            ? "border-champagne bg-champagne/15 ring-2 ring-champagne/30"
+            : file
+              ? "border-forest/45 bg-forest/5"
+              : "border-stone bg-ivory/70 hover:border-navy/40 hover:bg-champagne/10"
+        }`}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <FileUp className="h-4 w-4 shrink-0 text-indigo-600" />
-          <span className="truncate text-xs font-medium text-slate-700">
-            {file ? file.name : hint}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <FileUp className={`h-4 w-4 shrink-0 ${file ? "text-forest" : "text-navy"}`} />
+            <span className="truncate text-xs font-medium text-ink">
+              {file ? file.name : dragging ? "Drop file here..." : hint}
+            </span>
+          </div>
+          <span className="shrink-0 rounded-md border border-stone bg-paper px-2 py-0.5 text-[11px] font-medium text-ink">
+            {file ? "Change" : "Browse"}
           </span>
         </div>
-        <span className="shrink-0 rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200">
-          Browse
-        </span>
+        {file && (
+          <div className="h-1 w-full overflow-hidden rounded-full bg-stone/60">
+            <div className="h-full w-full rounded-full bg-forest transition-[width] duration-200" />
+          </div>
+        )}
       </label>
       <input
         id={id}
@@ -133,25 +159,26 @@ export function CreateExamModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/45 p-4 backdrop-blur-[2px]">
+      <div className="w-full max-w-lg rounded-2xl border border-stone bg-paper shadow-paper">
+        <div className="flex items-center justify-between border-b border-stone px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-champagne/40 bg-champagne/15 text-navy">
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="font-display text-base font-bold text-slate-900">
-                Create Examination
+              <h2 className="font-display text-base font-semibold text-navy">
+                Create examination
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-ink/65">
                 AI will extract questions, expected answers & rubrics for your review.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            aria-label="Close modal"
+            className="rounded-lg p-1.5 text-ink/60 hover:bg-ivory hover:text-navy"
           >
             <X className="h-4 w-4" />
           </button>
@@ -226,7 +253,7 @@ export function CreateExamModal({
             hint="Upload answer key with rubrics..."
           />
 
-          <div className="rounded-lg bg-indigo-50/70 px-3.5 py-2.5 text-[11.5px] text-indigo-800">
+          <div className="rounded-lg border border-champagne/40 bg-champagne/15 px-3.5 py-2.5 text-[11.5px] text-navy">
             Student scripts cannot be uploaded until extraction completes and you confirm the extracted questions and rubrics.
           </div>
 

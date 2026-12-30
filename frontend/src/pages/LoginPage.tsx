@@ -74,57 +74,57 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-ivory text-ink">
       {/* Left Brand Panel */}
-      <div className="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-slate-950 p-12 text-white lg:flex">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-indigo-600/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 right-0 h-80 w-80 rounded-full bg-violet-600/25 blur-3xl" />
+      <div className="relative hidden w-[46%] flex-col justify-between overflow-hidden bg-navy p-12 text-ivory lg:flex">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-champagne/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-0 h-80 w-80 rounded-full bg-champagne/10 blur-3xl" />
 
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 shadow-lg">
-            <GraduationCap className="h-5 w-5 text-white" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-champagne/50 bg-white/10 text-champagne shadow-card">
+            <GraduationCap className="h-5 w-5" />
           </div>
-          <span className="font-display text-lg font-bold tracking-tight">
-            EduLens <span className="text-indigo-400">AI</span>
+          <span className="font-display text-xl font-semibold tracking-tight text-ivory">
+            EduLens <span className="text-champagne">AI</span>
           </span>
         </div>
 
         <div className="relative z-10 max-w-md">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-400/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-300">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-champagne/40 bg-white/5 px-3 py-1 text-xs font-medium text-champagne">
             <Sparkles className="h-3.5 w-3.5" />
-            Multimodal Handwritten Evaluation
+            Multimodal handwritten evaluation
           </div>
-          <h1 className="font-display text-3xl font-bold leading-tight tracking-tight text-white">
-            From Handwritten Answers to Personalized Academic Improvement.
+          <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-ivory">
+            From handwritten answers to personalized academic improvement.
           </h1>
-          <p className="mt-4 text-sm leading-relaxed text-slate-300">
+          <p className="mt-4 text-sm leading-relaxed text-ivory/75">
             Streamline rubric-based examination marking with professor-controlled AI review, then turn every evaluated script into an interactive tutoring and practice cycle.
           </p>
 
-          <div className="mt-8 space-y-3.5 border-t border-slate-800 pt-6">
+          <div className="mt-8 space-y-3.5 border-t border-white/15 pt-6">
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-300">
+              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-champagne/30 bg-white/5 text-champagne">
                 <BookOpenCheck className="h-4 w-4" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-white">Rubric-First Evaluation</div>
-                <div className="text-xs text-slate-400">Split-screen paper inspection with criterion-wise marks and audit trails.</div>
+                <div className="text-sm font-semibold text-ivory">Rubric-first evaluation</div>
+                <div className="text-xs text-ivory/70">Split-screen paper inspection with criterion-wise marks and audit trails.</div>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-300">
+              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-champagne/30 bg-white/5 text-champagne">
                 <ShieldCheck className="h-4 w-4" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-white">Strict Approval & Privacy</div>
-                <div className="text-xs text-slate-400">Students see only their own professor-approved results — never answer keys.</div>
+                <div className="text-sm font-semibold text-ivory">Strict approval & privacy</div>
+                <div className="text-xs text-ivory/70">Students see only their own professor-approved results — never answer keys.</div>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="relative z-10 text-xs text-slate-500">
-          Evaluate → Find Weak Topics → Explain → Practise → Measure
+        <div className="relative z-10 text-xs text-ivory/55">
+          Evaluate → Find weak topics → Explain → Practise → Measure
         </div>
       </div>
 
@@ -132,24 +132,24 @@ export default function LoginPage() {
       <div className="flex flex-1 items-center justify-center p-6 sm:p-10">
         <div className="w-full max-w-md">
           <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-champagne/45 bg-navy text-champagne">
               <GraduationCap className="h-5 w-5" />
             </div>
-            <span className="font-display text-lg font-bold text-slate-900">
-              EduLens <span className="text-indigo-600">AI</span>
+            <span className="font-display text-lg font-semibold text-navy">
+              EduLens <span className="text-amber">AI</span>
             </span>
           </div>
 
-          <h2 className="font-display text-2xl font-bold tracking-tight text-slate-900">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-navy">
             {mode === "login" ? "Welcome back" : "Create student account"}
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-ink/70">
             {mode === "login"
               ? "Sign in with your professor or student account."
               : "Register as a student and select your class (IOT A or IOT B)."}
           </p>
 
-          <div className="mt-4 inline-flex rounded-lg bg-slate-100 p-1">
+          <div className="mt-4 inline-flex rounded-lg border border-stone bg-paper p-1">
             <button
               type="button"
               onClick={() => {
@@ -158,11 +158,11 @@ export default function LoginPage() {
               }}
               className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 mode === "login"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-navy text-ivory shadow-sm"
+                  : "text-ink/70 hover:text-navy"
               }`}
             >
-              Sign In
+              Sign in
             </button>
             <button
               type="button"
@@ -172,11 +172,11 @@ export default function LoginPage() {
               }}
               className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 mode === "register"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-navy text-ivory shadow-sm"
+                  : "text-ink/70 hover:text-navy"
               }`}
             >
-              Create Student ID
+              Create student ID
             </button>
           </div>
 
@@ -284,17 +284,17 @@ export default function LoginPage() {
                     setPassword(acc.pass);
                     performLogin(acc.email, acc.pass);
                   }}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition-all hover:border-indigo-300 hover:bg-indigo-50/40"
+                  className="flex items-center justify-between rounded-xl border border-stone bg-paper px-3.5 py-2.5 text-left transition-all duration-150 hover:border-champagne hover:bg-champagne/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne"
                 >
                   <div>
-                    <div className="text-xs font-semibold text-slate-900">{acc.name}</div>
-                    <div className="text-[11px] text-slate-500">{acc.email}</div>
+                    <div className="text-xs font-semibold text-navy">{acc.name}</div>
+                    <div className="text-[11px] text-ink/60">{acc.email}</div>
                   </div>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
                       acc.role === "Professor"
-                        ? "bg-indigo-100 text-indigo-700"
-                        : "bg-slate-100 text-slate-700"
+                        ? "bg-navy text-ivory"
+                        : "border border-stone bg-ivory text-ink"
                     }`}
                   >
                     {acc.role}

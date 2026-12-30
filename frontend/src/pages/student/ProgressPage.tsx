@@ -16,7 +16,7 @@ import { api } from "../../api";
 import { formatDate, formatMarks } from "../../lib/utils";
 import type { StudentProgress } from "../../types";
 import { TopicBadge } from "../../components/StatusBadge";
-import { AlertBanner, Card, Skeleton } from "../../components/ui/primitives";
+import { AlertBanner, AnimatedProgressBar, Card, PageHeader, Skeleton } from "../../components/ui/primitives";
 
 export default function ProgressPage() {
   const [data, setData] = useState<StudentProgress | null>(null);
@@ -31,23 +31,19 @@ export default function ProgressPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const barColor = (pct: number) => (pct < 60 ? "#f43f5e" : pct < 80 ? "#f59e0b" : "#10b981");
+  const barColor = (pct: number) => (pct < 60 ? "#8B2E3F" : pct < 80 ? "#8A5A0B" : "#2F6B4F");
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
-          Progress & Analytics
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Official examination scores and practice performance are strictly separated.
-        </p>
-      </div>
+      <PageHeader
+        title="Progress & analytics"
+        description="Official examination scores and practice performance are strictly separated."
+      />
 
       {error && <AlertBanner tone="error" message={error} onClose={() => setError(null)} />}
 
-      <div className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs text-indigo-800">
-        <ShieldCheck className="h-4 w-4 shrink-0 text-indigo-600" />
+      <div className="inline-flex items-center gap-2 rounded-lg border border-champagne/45 bg-champagne/15 px-3.5 py-2 text-xs text-navy">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-navy" />
         Topic classification: <b>Below 60% Weak</b> · <b>60%–79.9% Developing</b> · <b>80%+ Strong</b> (approved exam marks only)
       </div>
 
@@ -62,23 +58,23 @@ export default function ProgressPage() {
             {/* Topic Breakdown Chart */}
             <Card className="p-5">
               <div className="mb-4 flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-indigo-600" />
+                <BarChart3 className="h-4 w-4 text-navy" />
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-900">Official Topic Performance (%)</h2>
-                  <p className="text-[11px] text-slate-500">(Sum of final marks / sum of max marks) × 100</p>
+                  <h2 className="font-display text-base font-semibold text-navy">Official topic performance (%)</h2>
+                  <p className="text-[11px] text-ink/60">(Sum of final marks / sum of max marks) × 100</p>
                 </div>
               </div>
               <div className="h-64">
                 {!data?.topics.length ? (
-                  <div className="flex h-full items-center justify-center text-xs text-slate-400">
+                  <div className="flex h-full items-center justify-center text-xs text-ink/50">
                     No approved exam data yet.
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.topics} layout="vertical" margin={{ left: 10, right: 20 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                      <XAxis type="number" domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#64748b" }} />
-                      <YAxis type="category" dataKey="topic" width={145} tick={{ fontSize: 11, fill: "#334155" }} axisLine={false} tickLine={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#DDD6C8" horizontal={false} />
+                      <XAxis type="number" domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#1C2430" }} />
+                      <YAxis type="category" dataKey="topic" width={145} tick={{ fontSize: 11, fill: "#1C2430" }} axisLine={false} tickLine={false} />
                       <Tooltip formatter={(v: any) => [`${v}%`, "Official Score"]} />
                       <Bar dataKey="percentage" radius={[0, 6, 6, 0]} barSize={20}>
                         {data.topics.map((t, i) => (
@@ -95,29 +91,29 @@ export default function ProgressPage() {
             <Card className="p-5">
               <div className="mb-4 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-violet-600" />
+                  <Sparkles className="h-4 w-4 text-amber" />
                   <div>
-                    <h2 className="text-sm font-semibold text-slate-900">Practice Score Trend (Separate)</h2>
-                    <p className="text-[11px] text-slate-500">Never included in official examination marks</p>
+                    <h2 className="font-display text-base font-semibold text-navy">Practice score trend (separate)</h2>
+                    <p className="text-[11px] text-ink/60">Never included in official examination marks</p>
                   </div>
                 </div>
-                <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700">
+                <span className="rounded-full border border-champagne/40 bg-champagne/15 px-2.5 py-0.5 text-[11px] font-semibold text-navy">
                   Avg {data?.practice_summary.average_percentage ?? 0}%
                 </span>
               </div>
               <div className="h-64">
                 {!data?.practice_scores.length ? (
-                  <div className="flex h-full items-center justify-center text-xs text-slate-400">
+                  <div className="flex h-full items-center justify-center text-xs text-ink/50">
                     Complete practice attempts to visualize your improvement trend.
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={data.practice_scores.map((p, idx) => ({ ...p, label: `#${idx + 1}` }))}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#64748b" }} />
-                      <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#64748b" }} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#DDD6C8" vertical={false} />
+                      <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#1C2430" }} />
+                      <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11, fill: "#1C2430" }} />
                       <Tooltip formatter={(v: any) => [`${v}%`, "Practice Score"]} />
-                      <Line type="monotone" dataKey="percentage" stroke="#7c3aed" strokeWidth={2.5} dot={{ r: 4 }} />
+                      <Line type="monotone" dataKey="percentage" stroke="#0F1F38" strokeWidth={2.5} dot={{ r: 4, fill: "#C9A961" }} />
                     </LineChart>
                   </ResponsiveContainer>
                 )}
@@ -144,15 +140,20 @@ export default function ProgressPage() {
                 <tbody className="divide-y divide-slate-100">
                   {data?.topics.map((t) => (
                     <tr key={t.topic}>
-                      <td className="px-5 py-3 font-semibold text-slate-900">{t.topic}</td>
-                      <td className="px-4 py-3 text-xs text-slate-600">
+                      <td className="px-5 py-3 font-semibold text-navy">{t.topic}</td>
+                      <td className="px-4 py-3 text-xs text-ink/75">
                         {formatMarks(t.obtained_marks)} / {formatMarks(t.max_marks)}
                       </td>
-                      <td className="px-4 py-3 text-xs font-bold text-slate-800">{t.percentage}%</td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <AnimatedProgressBar percentage={t.percentage} className="w-24" />
+                          <span className="text-xs font-bold text-navy">{t.percentage}%</span>
+                        </div>
+                      </td>
                       <td className="px-4 py-3">
                         <TopicBadge classification={t.classification} />
                       </td>
-                      <td className="px-5 py-3 text-xs text-slate-500">
+                      <td className="px-5 py-3 text-xs text-ink/65">
                         {t.missing_concepts.length ? t.missing_concepts.join(", ") : "None"}
                       </td>
                     </tr>
