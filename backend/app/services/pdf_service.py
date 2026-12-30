@@ -2,7 +2,7 @@ import base64
 import io
 from pathlib import Path
 import pymupdf as fitz  # PyMuPDF
-from PIL import Image
+from PIL import Image, ImageChops, ImageFilter
 
 
 def get_page_count(file_path: Path) -> int:
@@ -47,11 +47,13 @@ def render_page_png(file_path: Path, page_number: int, dpi: int = 140) -> bytes:
 
 def _is_blank_pil(img: Image.Image) -> bool:
     gray = img.convert("L")
-    hist = gray.histogram()
+    # Subtract local blurred background so shadowed/gray/dark blank photos are detected accurately
+    bg = gray.filter(ImageFilter.GaussianBlur(radius=12))
+    diff = ImageChops.subtract(bg, gray)
+    hist = diff.histogram()
     total = sum(hist) or 1
-    # Pixels darker than 240 count as ink / lines / content
-    dark = sum(hist[:240])
-    return (dark / total) < 0.0015
+    ink = sum(hist[28:])
+    return (ink / total) < 0.0015
 
 
 def _safe_crop_margins(img: Image.Image, pad_px: int = 24) -> Image.Image:

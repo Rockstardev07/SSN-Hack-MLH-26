@@ -29,13 +29,24 @@ if is_sqlite:
     connect_args = {"check_same_thread": False}
     engine = create_engine(DATABASE_URL, echo=False, connect_args=connect_args)
 else:
-    # PostgreSQL / Supabase: pool_pre_ping handles dropped idle connections;
+    # PostgreSQL / Supabase: pool_pre_ping + keepalives prevent dropped SSL connections during long AI calls;
     # prepare_threshold=None ensures compatibility with Supabase PgBouncer pooler (port 6543).
-    connect_args = {"prepare_threshold": None} if "+psycopg" in DATABASE_URL else {}
+    connect_args = (
+        {
+            "prepare_threshold": None,
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 5,
+        }
+        if "+psycopg" in DATABASE_URL
+        else {}
+    )
     engine = create_engine(
         DATABASE_URL,
         echo=False,
         pool_pre_ping=True,
+        pool_recycle=180,
         pool_size=5,
         max_overflow=10,
         connect_args=connect_args,

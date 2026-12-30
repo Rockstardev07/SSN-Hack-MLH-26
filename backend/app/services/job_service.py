@@ -2,6 +2,7 @@ import hashlib
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
+from sqlalchemy.exc import OperationalError
 from sqlmodel import Session as DBSession, select
 
 from ..ai import (
@@ -213,14 +214,34 @@ def _persist_answer(
             "graded": True,
         }
     )
-    ans.ai_json = ai_state
-    ans.suggested_marks = valid_marks
-    ans.suggested_feedback = ev.feedback.strip()
-    ans.final_marks = valid_marks
-    ans.final_feedback = ev.feedback.strip()
-    ans.review_status = "needs_review"
-    db.add(ans)
-    db.commit()
+    ans_id = ans.id
+    feedback_text = ev.feedback.strip()
+    try:
+        ans.ai_json = ai_state
+        ans.suggested_marks = valid_marks
+        ans.suggested_feedback = feedback_text
+        ans.final_marks = valid_marks
+        ans.final_feedback = feedback_text
+        ans.review_status = "needs_review"
+        db.add(ans)
+        db.commit()
+    except OperationalError:
+        db.rollback()
+        db.close()
+        if ans_id is None:
+            raise
+        with DBSession(engine) as fresh_db:
+            fresh_ans = fresh_db.get(Answer, ans_id)
+            if not fresh_ans:
+                raise
+            fresh_ans.ai_json = ai_state
+            fresh_ans.suggested_marks = valid_marks
+            fresh_ans.suggested_feedback = feedback_text
+            fresh_ans.final_marks = valid_marks
+            fresh_ans.final_feedback = feedback_text
+            fresh_ans.review_status = "needs_review"
+            fresh_db.add(fresh_ans)
+            fresh_db.commit()
 
 
 def run_script_evaluation_job(script_id: int, resume_only: bool = False) -> None:
