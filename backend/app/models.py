@@ -94,6 +94,7 @@ class Exam(SQLModel, table=True):
     qp_path: Optional[str] = Field(default=None)
     key_path: Optional[str] = Field(default=None)
     scheme_path: Optional[str] = Field(default=None)
+    source_hash: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=utcnow)
 
     professor: Optional[User] = Relationship(back_populates="exams")
@@ -148,6 +149,7 @@ class Script(SQLModel, table=True):
     page_count: int = Field(default=0)
     status: str = Field(default="uploaded", index=True)  # uploaded | processing | needs_review | approved | failed
     error: Optional[str] = Field(default=None)
+    source_hash: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
     approved_at: Optional[datetime] = Field(default=None)

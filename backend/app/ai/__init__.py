@@ -29,6 +29,10 @@ def evaluate_question(*args, **kwargs):
     return _provider().evaluate_question(*args, **kwargs)
 
 
+def evaluate_question_batch(*args, **kwargs):
+    return _provider().evaluate_question_batch(*args, **kwargs)
+
+
 def tutor_reply(*args, **kwargs):
     return _provider().tutor_reply(*args, **kwargs)
 

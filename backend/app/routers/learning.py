@@ -243,7 +243,7 @@ def send_chat_message(
         .where(ChatMessage.script_id == script_id)
         .order_by(ChatMessage.created_at.asc(), ChatMessage.id.asc())
     ).all()
-    history_ctx = [{"role": m.role, "text": m.text} for m in history_rows[-10:]]
+    history_ctx = [{"role": m.role, "text": m.text} for m in history_rows[-4:]]
 
     now = datetime.now(timezone.utc)
     user_msg = ChatMessage(
@@ -267,6 +267,9 @@ def send_chat_message(
             selected_text=payload.selected_text,
             chat_history=history_ctx,
             student_message=payload.message.strip(),
+            final_marks=ans_obj.final_marks if ans_obj else None,
+            max_marks=q_obj.max_marks if q_obj else None,
+            criterion_marks=ai_json.get("criterion_marks", []),
         )
     except Exception as exc:
         raise HTTPException(

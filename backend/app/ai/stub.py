@@ -12,6 +12,7 @@ from .types import (
     PageBatchTranscriptionResult,
     PracticeGenerationResult,
     PracticeGradingResult,
+    QuestionBatchEvaluationResult,
     ScriptEvaluationResult,
     TranscribedSegment,
     TutorReplyResult,
@@ -487,6 +488,28 @@ def evaluate_question(
     ev = res.answers[0]
     ev.page_references = list(page_numbers)
     return ev
+
+
+def evaluate_question_batch(
+    questions: list[dict[str, Any]],
+    transcripts: dict[str, str],
+    page_images_b64: list[str],
+    page_numbers: list[int],
+    **_kwargs: Any,
+) -> QuestionBatchEvaluationResult:
+    answers: list[EvaluatedQuestion] = []
+    for q in questions:
+        qnum = str(q.get("number", "Q1")).strip()
+        tr = transcripts.get(qnum.upper().replace(" ", ""), "")
+        answers.append(
+            evaluate_question(
+                question=q,
+                transcript=tr,
+                page_images_b64=page_images_b64,
+                page_numbers=page_numbers,
+            )
+        )
+    return QuestionBatchEvaluationResult(answers=answers)
 
 
 def tutor_reply(

@@ -45,6 +45,68 @@ def render_page_png(file_path: Path, page_number: int, dpi: int = 140) -> bytes:
         return pix.tobytes("png")
 
 
+def _is_blank_pil(img: Image.Image) -> bool:
+    gray = img.convert("L")
+    hist = gray.histogram()
+    total = sum(hist) or 1
+    # Pixels darker than 240 count as ink / lines / content
+    dark = sum(hist[:240])
+    return (dark / total) < 0.0015
+
+
+def _safe_crop_margins(img: Image.Image, pad_px: int = 24) -> Image.Image:
+    gray = img.convert("L")
+    # Invert so non-white (< 245) becomes non-zero for getbbox
+    mask = gray.point(lambda p: 255 if p < 245 else 0)
+    bbox = mask.getbbox()
+    if not bbox:
+        return img
+    w, h = img.size
+    left = max(0, bbox[0] - pad_px)
+    top = max(0, bbox[1] - pad_px)
+    right = min(w, bbox[2] + pad_px)
+    bottom = min(h, bbox[3] + pad_px)
+    # Only crop if it preserves at least 40% of width & height (safety guard for handwriting)
+    if (right - left) < 0.4 * w or (bottom - top) < 0.4 * h:
+        return img
+    if left == 0 and top == 0 and right == w and bottom == h:
+        return img
+    return img.crop((left, top, right, bottom))
+
+
+def render_pages_for_ai(
+    file_path: Path,
+    dpi: int = 100,
+    max_pages: int = 20,
+    jpg_quality: int = 75,
+    page_texts: list[str] | None = None,
+) -> list[tuple[int, str]]:
+    """Render non-blank pages as safely-cropped base64 JPEGs, returning (1-indexed page_no, b64)."""
+    ext = file_path.suffix.lower()
+    if ext in {".png", ".jpg", ".jpeg", ".webp"}:
+        with Image.open(file_path) as img:
+            rgb = _safe_crop_margins(img.convert("RGB"))
+            buf = io.BytesIO()
+            rgb.save(buf, format="JPEG", quality=jpg_quality, optimize=True)
+            return [(1, base64.b64encode(buf.getvalue()).decode("utf-8"))]
+    if ext != ".pdf":
+        return []
+    out: list[tuple[int, str]] = []
+    with fitz.open(str(file_path)) as doc:
+        zoom = dpi / 72.0
+        for i in range(min(len(doc), max_pages)):
+            pix = doc[i].get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+            pil_img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+            has_text = bool(page_texts and i < len(page_texts) and page_texts[i].strip())
+            if not has_text and _is_blank_pil(pil_img):
+                continue
+            cropped = _safe_crop_margins(pil_img)
+            buf = io.BytesIO()
+            cropped.save(buf, format="JPEG", quality=jpg_quality, optimize=True)
+            out.append((i + 1, base64.b64encode(buf.getvalue()).decode("utf-8")))
+    return out
+
+
 def render_all_pages_b64(
     file_path: Path,
     dpi: int = 100,

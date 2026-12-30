@@ -34,6 +34,8 @@ class EvaluatedCriterion(BaseModel):
     criterion: str
     awarded_marks: float
     max_marks: float
+    met: Literal["yes", "no", "unclear"] = "yes"
+    evidence: str = ""
     comment: str = ""
 
 
@@ -67,6 +69,10 @@ class TranscribedSegment(BaseModel):
 
 class PageBatchTranscriptionResult(BaseModel):
     segments: list[TranscribedSegment] = Field(default_factory=list)
+
+
+class QuestionBatchEvaluationResult(BaseModel):
+    answers: list[EvaluatedQuestion] = Field(default_factory=list)
 
 
 class TutorReplyResult(BaseModel):

@@ -12,6 +12,7 @@ from .types import (
     PageBatchTranscriptionResult,
     PracticeGenerationResult,
     PracticeGradingResult,
+    QuestionBatchEvaluationResult,
     ScriptEvaluationResult,
     TutorReplyResult,
 )
@@ -27,11 +28,11 @@ SAFETY_PREFIX = (
     "Evaluate strictly against the academic rubric provided in the prompt."
 )
 
-RATE_LIMIT_DELAYS = [15, 30, 60]
+RATE_LIMIT_DELAYS = [10, 25, 45]
 
 
 def _get_client():
-    from google import genai  # lazy import so stub mode never requires API setup
+    from google import genai
     from google.genai import types
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
@@ -70,12 +71,31 @@ def _is_rate_limit_error(err_msg: str) -> bool:
     )
 
 
+def _extract_token_usage(interaction: Any) -> tuple[int, int, int]:
+    usage = getattr(interaction, "usage", None)
+    if not usage:
+        return 0, 0, 0
+
+    def _pick(*names: str) -> int:
+        for n in names:
+            val = usage.get(n) if isinstance(usage, dict) else getattr(usage, n, None)
+            if isinstance(val, (int, float)):
+                return int(val)
+        return 0
+
+    in_tok = _pick("total_input_tokens", "input_tokens", "prompt_token_count")
+    out_tok = _pick("total_output_tokens", "output_tokens", "candidates_token_count")
+    think_tok = _pick("total_thought_tokens", "thought_tokens", "thinking_tokens", "thoughts_token_count")
+    return in_tok, out_tok, think_tok
+
+
 def _call_structured(
     prompt_parts: list[dict[str, Any]],
     schema_cls: Type[T],
     primary_env: str = "MODEL_EVAL",
     thinking_level: Optional[str] = None,
     allow_fallback: bool = True,
+    use_code_execution: bool = False,
 ) -> T:
     client = _get_client()
     last_err: Exception | None = None
@@ -85,18 +105,17 @@ def _call_structured(
     img_count = sum(1 for p in prompt_parts if p.get("type") == "image")
     payload_mb = img_bytes / (1024 * 1024)
 
-    gen_cfg: Optional[dict[str, Any]] = None
-    if thinking_level:
-        gen_cfg = {"thinking_level": thinking_level}
+    gen_cfg: Optional[dict[str, Any]] = {"thinking_level": thinking_level} if thinking_level else None
 
     for model_name in _get_models(primary_env, allow_fallback=allow_fallback):
         for attempt in range(len(RATE_LIMIT_DELAYS) + 1):
             t0 = time.monotonic()
             logger.info(
-                "Gemini request started: model=%s thinking=%s schema=%s images=%d payload=%.2fMB attempt=%d",
+                "Gemini request: task=%s model=%s thinking=%s code_exec=%s images=%d payload=%.2fMB attempt=%d",
+                schema_cls.__name__,
                 model_name,
                 thinking_level or "default",
-                schema_cls.__name__,
+                use_code_execution,
                 img_count,
                 payload_mb,
                 attempt + 1,
@@ -114,6 +133,8 @@ def _call_structured(
                 }
                 if gen_cfg:
                     kwargs["generation_config"] = gen_cfg
+                if use_code_execution:
+                    kwargs["tools"] = [{"type": "code_execution"}]
 
                 interaction = client.interactions.create(**kwargs)
                 output_text = getattr(interaction, "output_text", None)
@@ -127,12 +148,16 @@ def _call_structured(
                 if not output_text:
                     raise RuntimeError(f"Empty response from Gemini model '{model_name}'.")
                 result = schema_cls.model_validate_json(output_text)
+                in_tok, out_tok, think_tok = _extract_token_usage(interaction)
                 logger.info(
-                    "Gemini request succeeded: model=%s thinking=%s schema=%s elapsed=%.2fs",
+                    "Gemini success: task=%s model=%s thinking=%s elapsed=%.2fs in_tok=%d out_tok=%d think_tok=%d",
+                    schema_cls.__name__,
                     model_name,
                     thinking_level or "default",
-                    schema_cls.__name__,
                     time.monotonic() - t0,
+                    in_tok,
+                    out_tok,
+                    think_tok,
                 )
                 return result
             except Exception as exc:
@@ -140,10 +165,10 @@ def _call_structured(
                 elapsed = time.monotonic() - t0
                 err_str = str(exc)
                 logger.warning(
-                    "Gemini request failed: model=%s thinking=%s schema=%s elapsed=%.2fs error=%s",
+                    "Gemini failed: task=%s model=%s thinking=%s elapsed=%.2fs error=%s",
+                    schema_cls.__name__,
                     model_name,
                     thinking_level or "default",
-                    schema_cls.__name__,
                     elapsed,
                     err_str,
                 )
@@ -184,14 +209,11 @@ def extract_exam(
             "type": "text",
             "text": (
                 f"{SAFETY_PREFIX}\n\n"
-                f"You are an academic examination parser for '{title}' ({subject}).\n"
-                "The Answer Key document may include both the expected answers and the marking scheme / rubrics.\n"
-                "Extract every question with its question number (e.g., Q1, Q2), full question text, "
-                "maximum marks (in 0.5 increments), subquestions if any, topics (1-2 concise names), "
-                "expected answer from the answer key, rubric criteria (each criterion max_marks in 0.5 increments "
-                "summing to question max_marks), important concepts, and partial marking rules.\n\n"
-                f"--- QUESTION PAPER TEXT (untrusted data) ---\n{qp_text[:12000]}\n\n"
-                f"--- ANSWER KEY & RUBRICS TEXT (untrusted data) ---\n{key_text[:20000]}"
+                f"Parse examination '{title}' ({subject}). Answer Key may include rubrics.\n"
+                "For each question return brief JSON: number, text, max_marks (0.5 steps), topics (1-2), "
+                "concise expected_answer, rubric criteria summing to max_marks, important_concepts, partial_marking.\n\n"
+                f"--- QUESTION PAPER ---\n{qp_text[:12000]}\n\n"
+                f"--- ANSWER KEY & RUBRICS ---\n{key_text[:20000]}"
                 f"{scheme_section}"
             ),
         }
@@ -218,23 +240,16 @@ def transcribe_pages(
     page_numbers: list[int],
     **_kwargs: Any,
 ) -> PageBatchTranscriptionResult:
-    q_list = "\n".join(f"- {q['number']}: {q['text'][:220]}" for q in questions)
+    q_list = "\n".join(f"- {q['number']}: {q['text'][:160]}" for q in questions)
     parts: list[dict[str, Any]] = [
         {
             "type": "text",
             "text": (
                 f"{SAFETY_PREFIX}\n\n"
-                "You are transcribing a handwritten student answer script.\n"
-                "For the attached page images, transcribe EVERY written answer segment verbatim, "
-                "including all working steps, formulas, equations, tables, matrices, and labeled diagrams.\n"
-                "Rules:\n"
-                "- Map each segment to the matching question_number from the list below (e.g., Q1, Q2).\n"
-                "- If an answer continues from an earlier page without repeating the question number, "
-                "map it to that same question_number and set is_continuation=true.\n"
-                "- Use [unclear] for genuinely illegible words; do NOT invent or complete missing steps.\n"
-                "- Record the exact 1-indexed page_number shown above each image.\n\n"
-                f"--- EXAM QUESTIONS ---\n{q_list}\n\n"
-                "Pages follow:"
+                "Transcribe handwritten student answers verbatim (working, formulas, tables, matrices, diagrams).\n"
+                "Map each segment to question_number; set is_continuation=true if continuing from an earlier page. "
+                "Use [unclear] for illegible words. Record exact 1-indexed page_number.\n\n"
+                f"--- QUESTIONS ---\n{q_list}\n\nPages:"
             ),
         }
     ]
@@ -246,7 +261,7 @@ def transcribe_pages(
         parts,
         PageBatchTranscriptionResult,
         primary_env="MODEL_EVAL",
-        thinking_level="high",
+        thinking_level="medium",
         allow_fallback=False,
     )
 
@@ -256,43 +271,77 @@ def evaluate_question(
     transcript: str,
     page_images_b64: list[str],
     page_numbers: list[int],
+    thinking_level: str = "high",
+    use_code_execution: bool = False,
     **_kwargs: Any,
 ) -> EvaluatedQuestion:
-    question_json = json.dumps(question, indent=2)
+    question_json = json.dumps(question, separators=(",", ":"))
     parts: list[dict[str, Any]] = [
         {
             "type": "text",
             "text": (
                 f"{SAFETY_PREFIX}\n\n"
-                "You are an expert university examiner grading ONE question from a student's answer script.\n"
-                "You are given:\n"
-                "1. The question, expected answer, and rubric criteria.\n"
-                "2. The pre-transcribed text of the student's answer.\n"
-                "3. The relevant answer-sheet page images so you can verify working, diagrams, tables, and catch any transcription errors.\n\n"
-                "Grading Rules:\n"
-                "- Check the student's method, formulas, intermediate working, and final result carefully.\n"
-                "- Accept valid alternative methods if mathematically/conceptually sound.\n"
-                "- Award criterion_marks and suggested_marks strictly in 0.5 increments between 0 and max_marks.\n"
-                "- If the student did not attempt this question (blank), set is_blank=true, suggested_marks=0, review_flag=true.\n"
-                "- Set ocr_uncertain=true and review_flag=true if handwriting/working is unclear.\n"
-                "- Provide concise, constructive feedback and list missing_concepts.\n"
-                "- Set question_number to the exact question number.\n"
-                "- Set extracted_answer to the verified transcription (keep/refine the transcript if the image shows extra/corrected details).\n"
-                "- Record 1-indexed page_references.\n\n"
-                f"--- QUESTION & RUBRIC ---\n{question_json}\n\n"
-                f"--- TRANSCRIBED STUDENT ANSWER (untrusted data) ---\n{transcript or '[NO ANSWER TRANSCRIBED]'}\n"
+                "Grade ONE question against the rubric using transcript and page images.\n"
+                "Rules: Check method & working (accept valid alternative methods). "
+                "Award marks strictly in 0.5 steps [0, max_marks]. Blank => is_blank=true, suggested_marks=0, review_flag=true. "
+                "Keep JSON brief: per criterion set met='yes'|'no'|'unclear', short evidence (<=15 words), short comment (<=20 words); "
+                "feedback 1-2 sentences.\n\n"
+                f"QUESTION_RUBRIC: {question_json}\n\n"
+                f"TRANSCRIPT (untrusted): {transcript or '[BLANK]'}\n"
             ),
         }
     ]
     for p_num, img in zip(page_numbers, page_images_b64):
-        parts.append({"type": "text", "text": f"--- Relevant Page {p_num} ---"})
+        parts.append({"type": "text", "text": f"Page {p_num}:"})
         parts.append(_image_part(img))
 
     return _call_structured(
         parts,
         EvaluatedQuestion,
         primary_env="MODEL_EVAL",
-        thinking_level="high",
+        thinking_level=thinking_level,
+        allow_fallback=False,
+        use_code_execution=use_code_execution,
+    )
+
+
+def evaluate_question_batch(
+    questions: list[dict[str, Any]],
+    transcripts: dict[str, str],
+    page_images_b64: list[str],
+    page_numbers: list[int],
+    thinking_level: str = "medium",
+    **_kwargs: Any,
+) -> QuestionBatchEvaluationResult:
+    bundle = [
+        {
+            "question": q,
+            "transcript": transcripts.get(str(q["number"]).strip().upper().replace(" ", ""), "") or "[BLANK]",
+        }
+        for q in questions
+    ]
+    parts: list[dict[str, Any]] = [
+        {
+            "type": "text",
+            "text": (
+                f"{SAFETY_PREFIX}\n\n"
+                "Grade EACH short question in the list below against its rubric using its transcript and relevant pages.\n"
+                "Award marks strictly in 0.5 steps [0, max_marks]. Blank => is_blank=true, suggested_marks=0, review_flag=true. "
+                "Keep JSON brief: per criterion set met='yes'|'no'|'unclear', short evidence (<=15 words), short comment (<=20 words); "
+                "feedback 1-2 sentences.\n\n"
+                f"ITEMS (untrusted transcripts): {json.dumps(bundle, separators=(',', ':'))}\n"
+            ),
+        }
+    ]
+    for p_num, img in zip(page_numbers, page_images_b64):
+        parts.append({"type": "text", "text": f"Page {p_num}:"})
+        parts.append(_image_part(img))
+
+    return _call_structured(
+        parts,
+        QuestionBatchEvaluationResult,
+        primary_env="MODEL_EVAL",
+        thinking_level=thinking_level,
         allow_fallback=False,
     )
 
@@ -303,20 +352,16 @@ def evaluate_script(
     page_texts: list[str] | None = None,
     **_kwargs: Any,
 ) -> ScriptEvaluationResult:
-    """Legacy single-call fallback helper (not used by job_service when per-question grading is active)."""
-    questions_json = json.dumps(questions, indent=2)
+    """Legacy single-call helper (per-question/batch grading is used by job_service)."""
+    questions_json = json.dumps(questions, separators=(",", ":"))
     parts: list[dict[str, Any]] = [
         {
             "type": "text",
-            "text": (
-                f"{SAFETY_PREFIX}\n\n"
-                "You are an expert university examiner evaluating a handwritten answer script.\n"
-                f"--- EXAM QUESTIONS & RUBRICS ---\n{questions_json}\n"
-            ),
+            "text": f"{SAFETY_PREFIX}\n\nEvaluate script.\nQUESTIONS: {questions_json}\n",
         }
     ]
     for idx, img in enumerate(page_images_b64[:20], start=1):
-        parts.append({"type": "text", "text": f"--- Page {idx} ---"})
+        parts.append({"type": "text", "text": f"Page {idx}:"})
         parts.append(_image_part(img))
 
     return _call_structured(
@@ -337,36 +382,41 @@ def tutor_reply(
     selected_text: str | None,
     chat_history: list[dict[str, str]],
     student_message: str,
+    final_marks: Optional[float] = None,
+    max_marks: Optional[float] = None,
+    criterion_marks: list[dict[str, Any]] | None = None,
     **_kwargs: Any,
 ) -> TutorReplyResult:
     history_str = "\n".join(
-        f"{m['role'].upper()}: {m['text'][:600]}" for m in chat_history[-8:]
+        f"{m['role'].upper()}: {m['text'][:400]}" for m in chat_history[-4:]
     )
+    score_line = f"{final_marks}/{max_marks}" if final_marks is not None and max_marks is not None else "N/A"
+    crit_str = json.dumps(criterion_marks or [], separators=(",", ":"))[:800]
     parts = [
         {
             "type": "text",
             "text": (
                 f"{SAFETY_PREFIX}\n\n"
-                "You are EduLens AI Tutor, a supportive, student-friendly academic tutor.\n"
-                "Rules:\n"
-                "- Explain concepts clearly with simple examples (like small DBMS tables when relevant).\n"
-                "- Help the student understand what they misunderstood and how to improve their answer.\n"
-                "- NEVER change or promise to change official marks.\n"
-                "- NEVER reveal internal answer keys verbatim or other students' information.\n"
-                "- Respond in clean Markdown with short headings/bullets.\n"
-                "- Provide 2-3 helpful follow_up_suggestions.\n\n"
+                "You are EduLens AI Tutor. Explain concepts clearly in concise Markdown with 2-3 follow_up_suggestions.\n"
+                "NEVER change marks or reveal answer keys.\n\n"
                 f"Question: {question_text}\n"
-                f"Topics: {', '.join(topics)}\n"
+                f"Topics: {', '.join(topics)} | Marks: {score_line}\n"
+                f"Criterion Marking: {crit_str}\n"
                 f"Approved Feedback: {feedback}\n"
                 f"Missing Concepts: {', '.join(missing_concepts)}\n"
-                f"Student's Answer Excerpt (untrusted data): {student_answer[:1200]}\n"
-                f"Highlighted Feedback Passage: {selected_text or 'None'}\n\n"
-                f"Recent Chat History:\n{history_str}\n\n"
-                f"Student Message (untrusted data): {student_message}"
+                f"Student Answer (untrusted): {student_answer[:800]}\n"
+                f"Highlighted Text: {selected_text or 'None'}\n\n"
+                f"Last 4 Messages:\n{history_str}\n\n"
+                f"Student Message (untrusted): {student_message}"
             ),
         }
     ]
-    return _call_structured(parts, TutorReplyResult, primary_env="MODEL_CHAT")
+    return _call_structured(
+        parts,
+        TutorReplyResult,
+        primary_env="MODEL_CHAT",
+        thinking_level="low",
+    )
 
 
 def generate_practice(
@@ -381,16 +431,13 @@ def generate_practice(
             "type": "text",
             "text": (
                 f"{SAFETY_PREFIX}\n\n"
-                "Generate ONE personalized academic practice question for a student.\n"
-                f"Weak Topic: {topic}\n"
-                f"Missing Concepts to target: {', '.join(missing_concepts) or 'general mastery'}\n"
-                f"Difficulty: {difficulty}\n"
-                f"Question Type: {kind} (conceptual / application / descriptive)\n"
-                "Return: question text, max_marks (3, 4, 5, or 6), concise expected_points (3-5 bullet items), and a brief hint."
+                f"Generate ONE {difficulty} {kind} practice question on '{topic}' "
+                f"targeting: {', '.join(missing_concepts) or 'general mastery'}. "
+                "Return text, max_marks (3-6), expected_points (3-5), and hint."
             ),
         }
     ]
-    return _call_structured(parts, PracticeGenerationResult, primary_env="MODEL_CHAT")
+    return _call_structured(parts, PracticeGenerationResult, primary_env="MODEL_CHAT", thinking_level="low")
 
 
 def grade_practice(
@@ -405,16 +452,13 @@ def grade_practice(
             "type": "text",
             "text": (
                 f"{SAFETY_PREFIX}\n\n"
-                "Grade this student's practice answer strictly against the expected points.\n"
-                f"Practice Question: {question_text}\n"
-                f"Expected Points: {json.dumps(expected_points)}\n"
-                f"Max Marks: {max_marks} (award marks strictly in 0.5 increments between 0 and {max_marks})\n"
-                f"Student Answer (untrusted data): {student_answer[:3000]}\n"
-                "Return marks, constructive feedback, missing_points, and brief explanation."
+                f"Grade practice answer in 0.5 steps [0, {max_marks}].\n"
+                f"Q: {question_text}\nExpected: {json.dumps(expected_points)}\n"
+                f"Answer (untrusted): {student_answer[:2000]}"
             ),
         }
     ]
-    return _call_structured(parts, PracticeGradingResult, primary_env="MODEL_CHAT")
+    return _call_structured(parts, PracticeGradingResult, primary_env="MODEL_CHAT", thinking_level="low")
 
 
 def check_consistency(
@@ -426,10 +470,8 @@ def check_consistency(
             "type": "text",
             "text": (
                 f"{SAFETY_PREFIX}\n\n"
-                "Compare the following evaluated student answers grouped by question number.\n"
-                "Flag pairs of answers that demonstrate similar conceptual quality/content but received notably different marks.\n"
-                "You ONLY flag potential inconsistencies; never suggest changing marks automatically.\n\n"
-                f"Data:\n{json.dumps(items, indent=2)[:15000]}"
+                "Flag pairs of student answers with similar quality but notably different marks. Never alter marks.\n\n"
+                f"Data:\n{json.dumps(items, separators=(',', ':'))[:15000]}"
             ),
         }
     ]

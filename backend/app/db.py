@@ -59,6 +59,11 @@ def _ensure_migrations() -> None:
                 conn.exec_driver_sql(
                     "ALTER TABLE exam ADD COLUMN subject_id INTEGER REFERENCES subject(id) ON DELETE SET NULL"
                 )
+            if "source_hash" not in exam_cols:
+                conn.exec_driver_sql("ALTER TABLE exam ADD COLUMN source_hash TEXT")
+            script_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(script)").fetchall()]
+            if "source_hash" not in script_cols:
+                conn.exec_driver_sql("ALTER TABLE script ADD COLUMN source_hash TEXT")
             user_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(user)").fetchall()]
             if "class_name" not in user_cols:
                 conn.exec_driver_sql("ALTER TABLE user ADD COLUMN class_name TEXT")
@@ -66,6 +71,8 @@ def _ensure_migrations() -> None:
             conn.exec_driver_sql(
                 "ALTER TABLE exam ADD COLUMN IF NOT EXISTS subject_id INTEGER REFERENCES subject(id) ON DELETE SET NULL"
             )
+            conn.exec_driver_sql("ALTER TABLE exam ADD COLUMN IF NOT EXISTS source_hash TEXT")
+            conn.exec_driver_sql("ALTER TABLE script ADD COLUMN IF NOT EXISTS source_hash TEXT")
             conn.exec_driver_sql(
                 'ALTER TABLE "user" ADD COLUMN IF NOT EXISTS class_name TEXT'
             )
