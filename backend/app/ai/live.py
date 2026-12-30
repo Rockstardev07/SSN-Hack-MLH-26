@@ -38,10 +38,13 @@ def _get_client():
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is missing. Configure it in backend/.env or switch AI_MODE=stub.")
-    timeout_s = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "300").strip() or "300")
+    timeout_s = int(os.getenv("GEMINI_TIMEOUT_SECONDS", "180").strip() or "180")
     return genai.Client(
         api_key=api_key,
-        http_options=types.HttpOptions(timeout=timeout_s * 1000),
+        http_options=types.HttpOptions(
+            timeout=timeout_s * 1000,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
     )
 
 
@@ -67,7 +70,17 @@ def _is_rate_limit_error(err_msg: str) -> bool:
     low = err_msg.lower()
     return any(
         k in low
-        for k in ("429", "rate limit", "resource_exhausted", "quota", "too many requests", "503", "overloaded")
+        for k in (
+            "429",
+            "rate limit",
+            "resource_exhausted",
+            "quota",
+            "too many requests",
+            "503",
+            "overloaded",
+            "server disconnected",
+            "connection reset",
+        )
     )
 
 
@@ -229,7 +242,7 @@ def extract_exam(
         parts,
         ExamExtractionResult,
         primary_env="MODEL_EVAL",
-        thinking_level="high",
+        thinking_level="medium",
         allow_fallback=False,
     )
 
@@ -350,18 +363,31 @@ def evaluate_script(
     questions: list[dict[str, Any]],
     page_images_b64: list[str],
     page_texts: list[str] | None = None,
+    page_numbers: list[int] | None = None,
     **_kwargs: Any,
 ) -> ScriptEvaluationResult:
-    """Legacy single-call helper (per-question/batch grading is used by job_service)."""
+    """Evaluate the entire answer script in ONE Gemini request to conserve API quota."""
     questions_json = json.dumps(questions, separators=(",", ":"))
+    nums = page_numbers or list(range(1, len(page_images_b64) + 1))
     parts: list[dict[str, Any]] = [
         {
             "type": "text",
-            "text": f"{SAFETY_PREFIX}\n\nEvaluate script.\nQUESTIONS: {questions_json}\n",
+            "text": (
+                f"{SAFETY_PREFIX}\n\n"
+                "You are an expert university examiner evaluating a handwritten answer script.\n"
+                "For EVERY question in QUESTIONS below:\n"
+                "1. Transcribe the student's handwritten answer (working, formulas, tables, matrices, diagrams; use [unclear] for illegible words).\n"
+                "2. Check method, formulas, and intermediate working carefully. Accept valid alternative methods.\n"
+                "3. Award criterion_marks and suggested_marks strictly in 0.5 steps [0, max_marks].\n"
+                "4. If blank/unattempted, set is_blank=true, suggested_marks=0, review_flag=true.\n"
+                "5. Keep JSON brief: per criterion set met='yes'|'no'|'unclear', short evidence (<=15 words), short comment (<=20 words); feedback 1-2 sentences.\n"
+                "6. Record 1-indexed page_references matching the page numbers shown.\n\n"
+                f"QUESTIONS: {questions_json}\n\nPages:"
+            ),
         }
     ]
-    for idx, img in enumerate(page_images_b64[:20], start=1):
-        parts.append({"type": "text", "text": f"Page {idx}:"})
+    for p_num, img in zip(nums, page_images_b64[:20]):
+        parts.append({"type": "text", "text": f"Page {p_num}:"})
         parts.append(_image_part(img))
 
     return _call_structured(
