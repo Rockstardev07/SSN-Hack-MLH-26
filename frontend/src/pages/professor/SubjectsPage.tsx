@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, BookOpen, FileText, Pencil, Plus, Users } from "lucide-react";
+import { ArrowRight, BookOpen, FileText, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { api } from "../../api";
 import type { SubjectDetail, SubjectSummary } from "../../types";
 import { SubjectModal } from "../../components/SubjectModal";
@@ -8,6 +8,7 @@ import {
   AlertBanner,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   PageHeader,
   Skeleton,
@@ -20,6 +21,31 @@ export default function SubjectsPage() {
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<SubjectDetail | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SubjectSummary | null>(null);
+  const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    if (deleteStep === 1 && deleteTarget.exam_count > 0) {
+      setDeleteStep(2);
+      return;
+    }
+    setDeleting(true);
+    setError(null);
+    try {
+      await api.deleteSubject(deleteTarget.id);
+      setSubjects((prev) => prev.filter((s) => s.id !== deleteTarget.id));
+      setDeleteStep(0);
+      setDeleteTarget(null);
+    } catch (err: any) {
+      setError(err?.message || "Failed to delete subject.");
+      setDeleteStep(0);
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const load = async () => {
     try {
@@ -135,7 +161,18 @@ export default function SubjectsPage() {
                 </div>
               </div>
 
-              <div className="mt-5 flex justify-end border-t border-slate-100 pt-3">
+              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteTarget(subj);
+                    setDeleteStep(1);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </button>
                 <Link
                   to={`/professor/subjects/${subj.id}`}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
@@ -163,6 +200,38 @@ export default function SubjectsPage() {
           } else {
             navigate(`/professor/subjects/${saved.id}`);
           }
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteStep === 1 && !!deleteTarget}
+        title={`Delete "${deleteTarget?.name || ""}"?`}
+        description={
+          (deleteTarget?.exam_count || 0) > 0
+            ? `This subject has ${deleteTarget?.exam_count} examination(s). Click Continue to confirm deleting the subject and all its exams and scripts.`
+            : "This will permanently delete the subject and its student enrollments."
+        }
+        confirmLabel={(deleteTarget?.exam_count || 0) > 0 ? "Continue" : "Delete Subject"}
+        confirmVariant="destructive"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          setDeleteStep(0);
+          setDeleteTarget(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteStep === 2 && !!deleteTarget}
+        title="Confirm Permanent Deletion of Subject & Exams"
+        description={`Final confirmation: "${deleteTarget?.name || ""}" contains ${deleteTarget?.exam_count} examination(s). Deleting it will permanently erase all exams, student scripts, marks, and tutor history under this subject.`}
+        confirmLabel="Yes, Delete Subject & All Exams"
+        confirmVariant="destructive"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          setDeleteStep(0);
+          setDeleteTarget(null);
         }}
       />
     </div>

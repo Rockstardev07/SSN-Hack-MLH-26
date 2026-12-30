@@ -135,6 +135,7 @@ export const api = {
     payload: { name: string; code?: string; description?: string; student_ids: number[] }
   ) =>
     request<SubjectDetail>(`/subjects/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+  deleteSubject: (id: number) => request<void>(`/subjects/${id}`, { method: "DELETE" }),
 
   // Professor dashboard & exams
   professorDashboard: () => request<ProfessorDashboard>("/dashboard/professor"),
@@ -152,6 +153,7 @@ export const api = {
       body: JSON.stringify({ questions }),
     }),
   confirmExam: (id: number) => request<ExamSummary>(`/exams/${id}/confirm`, { method: "POST" }),
+  deleteExam: (id: number) => request<void>(`/exams/${id}`, { method: "DELETE" }),
   consistencyCheck: (id: number) =>
     request<ConsistencyCheckResponse>(`/exams/${id}/consistency-check`, { method: "POST" }),
   examClassAnalytics: (id: number) =>
@@ -164,6 +166,7 @@ export const api = {
       body: formData,
     }),
   getScriptProfessor: (id: number) => request<ScriptDetailProfessor>(`/scripts/${id}`),
+  deleteScript: (id: number) => request<void>(`/scripts/${id}`, { method: "DELETE" }),
   evaluateScript: (id: number) => request<ScriptStatus>(`/scripts/${id}/evaluate`, { method: "POST" }),
   retryScript: (id: number) => request<ScriptStatus>(`/scripts/${id}/retry`, { method: "POST" }),
   scriptStatus: (id: number) => request<ScriptStatus>(`/scripts/${id}/status`),

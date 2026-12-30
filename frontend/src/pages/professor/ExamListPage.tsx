@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, FileText, Plus } from "lucide-react";
+import { ArrowRight, FileText, Plus, Trash2 } from "lucide-react";
 import { api } from "../../api";
 import { formatDate, formatMarks } from "../../lib/utils";
 import type { ExamSummary } from "../../types";
 import { CreateExamModal } from "../../components/CreateExamModal";
 import { StatusBadge } from "../../components/StatusBadge";
-import { AlertBanner, Button, Card, EmptyState, Skeleton } from "../../components/ui/primitives";
+import { AlertBanner, Button, Card, ConfirmDialog, EmptyState, Skeleton } from "../../components/ui/primitives";
 
 export default function ExamListPage() {
   const navigate = useNavigate();
@@ -14,6 +14,31 @@ export default function ExamListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ExamSummary | null>(null);
+  const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    if (deleteStep === 1 && deleteTarget.script_count > 0) {
+      setDeleteStep(2);
+      return;
+    }
+    setDeleting(true);
+    setError(null);
+    try {
+      await api.deleteExam(deleteTarget.id);
+      setExams((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+      setDeleteStep(0);
+      setDeleteTarget(null);
+    } catch (e: any) {
+      setError(e?.message || "Failed to delete examination.");
+      setDeleteStep(0);
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   useEffect(() => {
     api
@@ -77,13 +102,26 @@ export default function ExamListPage() {
               </div>
               <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3">
                 <span className="text-[11px] text-slate-400">Created {formatDate(exam.created_at)}</span>
-                <Link
-                  to={`/professor/exams/${exam.id}`}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-                >
-                  Manage Exam
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteTarget(exam);
+                      setDeleteStep(1);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </button>
+                  <Link
+                    to={`/professor/exams/${exam.id}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                  >
+                    Manage Exam
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
             </Card>
           ))}
@@ -96,6 +134,38 @@ export default function ExamListPage() {
         onCreated={(exam) => {
           setModalOpen(false);
           navigate(`/professor/exams/${exam.id}`);
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteStep === 1 && !!deleteTarget}
+        title={`Delete "${deleteTarget?.title || ""}"?`}
+        description={
+          (deleteTarget?.script_count || 0) > 0
+            ? `This examination currently has ${deleteTarget?.script_count} uploaded answer script(s). Click Continue to confirm deleting all scripts and exam data.`
+            : "This will permanently delete the examination, its extracted questions, and uploaded documents."
+        }
+        confirmLabel={(deleteTarget?.script_count || 0) > 0 ? "Continue" : "Delete Exam"}
+        confirmVariant="destructive"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          setDeleteStep(0);
+          setDeleteTarget(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteStep === 2 && !!deleteTarget}
+        title="Confirm Permanent Deletion of Scripts"
+        description={`Final confirmation: "${deleteTarget?.title || ""}" has ${deleteTarget?.script_count} uploaded answer script(s) with evaluations/grades. Deleting it will permanently erase all student scripts, marks, audits, and tutor history for this exam.`}
+        confirmLabel="Yes, Delete Exam & All Scripts"
+        confirmVariant="destructive"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          setDeleteStep(0);
+          setDeleteTarget(null);
         }}
       />
     </div>

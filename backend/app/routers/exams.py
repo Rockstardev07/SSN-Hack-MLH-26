@@ -21,7 +21,7 @@ from ..contracts import (
     ScriptSummaryOut,
 )
 from ..db import get_session
-from ..models import Answer, Audit, Exam, Question, Script, Subject, SubjectStudent, User
+from ..models import Answer, Audit, Exam, Question, ReevaluationRequest, Script, Subject, SubjectStudent, User
 from ..services.file_service import resolve_stored_path, save_upload
 from ..services.job_service import run_exam_extraction_job
 from ..services.progress_service import classify_topic
@@ -377,6 +377,43 @@ def confirm_exam(
     db.commit()
     db.refresh(exam)
     return _build_exam_summary(db, exam)
+
+
+def delete_exam_with_files(db: DBSession, exam: Exam) -> None:
+    """Remove an exam, its uploaded files, and any dependent scripts/re-evaluations."""
+    scripts = db.exec(select(Script).where(Script.exam_id == exam.id)).all()
+
+    for rel_path in [exam.qp_path, exam.key_path, exam.scheme_path] + [s.path for s in scripts]:
+        if rel_path:
+            try:
+                p = resolve_stored_path(rel_path)
+                if p.exists():
+                    p.unlink()
+            except Exception:
+                pass
+
+    script_ids = [s.id for s in scripts if s.id is not None]
+    if script_ids:
+        reevals = db.exec(
+            select(ReevaluationRequest).where(ReevaluationRequest.script_id.in_(script_ids))
+        ).all()
+        for rr in reevals:
+            db.delete(rr)
+        db.commit()
+
+    db.delete(exam)
+    db.commit()
+
+
+@router.delete("/exams/{exam_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_exam(
+    exam_id: int,
+    prof: User = Depends(require_professor),
+    db: DBSession = Depends(get_session),
+):
+    exam = _get_owned_exam(db, exam_id, prof)
+    delete_exam_with_files(db, exam)
+    return None
 
 
 @router.get("/exams/{exam_id}/files/{kind}")

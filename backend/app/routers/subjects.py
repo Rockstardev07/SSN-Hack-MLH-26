@@ -12,7 +12,7 @@ from ..contracts import (
 )
 from ..db import get_session
 from ..models import Exam, Subject, SubjectStudent, User
-from .exams import _build_exam_summary
+from .exams import _build_exam_summary, delete_exam_with_files
 
 router = APIRouter(prefix="/subjects", tags=["subjects"])
 
@@ -169,3 +169,19 @@ def update_subject(
     _sync_enrollments(db, subj.id, payload.student_ids)  # type: ignore[arg-type]
     db.refresh(subj)
     return _build_subject_detail(db, subj)
+
+
+@router.delete("/{subject_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_subject(
+    subject_id: int,
+    prof: User = Depends(require_professor),
+    db: DBSession = Depends(get_session),
+):
+    subj = _get_owned_subject(db, subject_id, prof)
+    exams = db.exec(select(Exam).where(Exam.subject_id == subj.id)).all()
+    for ex in exams:
+        delete_exam_with_files(db, ex)
+
+    db.delete(subj)
+    db.commit()
+    return None

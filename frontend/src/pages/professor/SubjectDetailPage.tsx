@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, FileText, Pencil, Plus, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileText, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { api } from "../../api";
 import type { SubjectDetail } from "../../types";
 import { CreateExamModal } from "../../components/CreateExamModal";
@@ -11,6 +11,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   PageHeader,
   Skeleton,
@@ -26,6 +27,27 @@ export default function SubjectDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [examOpen, setExamOpen] = useState(false);
+  const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!subject) return;
+    if (deleteStep === 1 && subject.exams.length > 0) {
+      setDeleteStep(2);
+      return;
+    }
+    setDeleting(true);
+    setError(null);
+    try {
+      await api.deleteSubject(subject.id);
+      navigate("/professor/subjects", { replace: true });
+    } catch (err: any) {
+      setError(err?.message || "Failed to delete subject.");
+      setDeleteStep(0);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const load = async () => {
     try {
@@ -85,6 +107,10 @@ export default function SubjectDetailPage() {
               <Button onClick={() => setExamOpen(true)}>
                 <Plus className="h-4 w-4" />
                 Create Exam
+              </Button>
+              <Button variant="destructive" onClick={() => setDeleteStep(1)}>
+                <Trash2 className="h-4 w-4" />
+                Delete Subject
               </Button>
             </div>
           }
@@ -218,6 +244,32 @@ export default function SubjectDetailPage() {
           setExamOpen(false);
           navigate(`/professor/exams/${created.id}`);
         }}
+      />
+
+      <ConfirmDialog
+        open={deleteStep === 1}
+        title={`Delete "${subject.name}"?`}
+        description={
+          subject.exams.length > 0
+            ? `This subject has ${subject.exams.length} examination(s). Click Continue to confirm deleting the subject and all its exams and scripts.`
+            : "This will permanently delete the subject and its student enrollments."
+        }
+        confirmLabel={subject.exams.length > 0 ? "Continue" : "Delete Subject"}
+        confirmVariant="destructive"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteStep(0)}
+      />
+
+      <ConfirmDialog
+        open={deleteStep === 2}
+        title="Confirm Permanent Deletion of Subject & Exams"
+        description={`Final confirmation: "${subject.name}" contains ${subject.exams.length} examination(s). Deleting it will permanently erase all exams, student scripts, marks, and tutor history under this subject.`}
+        confirmLabel="Yes, Delete Subject & All Exams"
+        confirmVariant="destructive"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteStep(0)}
       />
     </div>
   );

@@ -33,6 +33,7 @@ import type {
   ExamClassAnalytics,
   ExamDetail,
   Question,
+  ScriptSummary,
   User,
 } from "../../types";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -41,6 +42,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   Input,
   Label,
@@ -74,6 +76,15 @@ export default function ExamDetailPage() {
   // Class filter & class analytics
   const [classFilter, setClassFilter] = useState<string>("ALL");
   const [classAnalytics, setClassAnalytics] = useState<ExamClassAnalytics | null>(null);
+
+  // Delete examination confirmation (0 = closed, 1 = first confirm, 2 = second confirm when scripts exist)
+  const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0);
+  const [deletingExam, setDeletingExam] = useState(false);
+
+  // Delete script confirmation
+  const [deleteScriptTarget, setDeleteScriptTarget] = useState<ScriptSummary | null>(null);
+  const [deleteScriptStep, setDeleteScriptStep] = useState<0 | 1 | 2>(0);
+  const [deletingScript, setDeletingScript] = useState(false);
 
   const loadExam = useCallback(async (quiet = false) => {
     try {
@@ -247,6 +258,48 @@ export default function ExamDetailPage() {
     }
   };
 
+  const handleConfirmDelete = async () => {
+    if (!exam) return;
+    if (deleteStep === 1 && exam.scripts.length > 0) {
+      setDeleteStep(2);
+      return;
+    }
+    setDeletingExam(true);
+    setMessage(null);
+    try {
+      await api.deleteExam(exam.id);
+      navigate("/professor/exams", { replace: true });
+    } catch (err: any) {
+      setMessage({ tone: "error", text: err?.message || "Failed to delete examination." });
+      setDeleteStep(0);
+    } finally {
+      setDeletingExam(false);
+    }
+  };
+
+  const handleConfirmDeleteScript = async () => {
+    if (!deleteScriptTarget) return;
+    if (deleteScriptStep === 1 && deleteScriptTarget.status === "approved") {
+      setDeleteScriptStep(2);
+      return;
+    }
+    setDeletingScript(true);
+    setMessage(null);
+    try {
+      await api.deleteScript(deleteScriptTarget.id);
+      setMessage({ tone: "success", text: `Deleted answer script for ${deleteScriptTarget.student_name}.` });
+      setDeleteScriptStep(0);
+      setDeleteScriptTarget(null);
+      await loadExam(true);
+    } catch (err: any) {
+      setMessage({ tone: "error", text: err?.message || "Failed to delete answer script." });
+      setDeleteScriptStep(0);
+      setDeleteScriptTarget(null);
+    } finally {
+      setDeletingScript(false);
+    }
+  };
+
   const uploadedStudentIds = new Set((exam?.scripts || []).map((s) => s.student_id));
   const availableClasses = Array.from(
     new Set([
@@ -347,6 +400,10 @@ export default function ExamDetailPage() {
               Run Consistency Check
             </Button>
           )}
+          <Button variant="destructive" onClick={() => setDeleteStep(1)}>
+            <Trash2 className="h-4 w-4" />
+            Delete Exam
+          </Button>
         </div>
       </div>
 
@@ -593,6 +650,18 @@ export default function ExamDetailPage() {
                               <ArrowRight className="h-3.5 w-3.5" />
                             </Button>
                           </Link>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            onClick={() => {
+                              setDeleteScriptTarget(s);
+                              setDeleteScriptStep(1);
+                            }}
+                            title="Delete uploaded answer script"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -841,6 +910,64 @@ export default function ExamDetailPage() {
           )}
         </div>
       </Card>
+
+      <ConfirmDialog
+        open={deleteStep === 1}
+        title={`Delete "${exam.title}"?`}
+        description={
+          exam.scripts.length > 0
+            ? `This examination currently has ${exam.scripts.length} uploaded answer script(s). Click Continue to confirm deleting all scripts and exam data.`
+            : "This will permanently delete the examination, its extracted questions, and uploaded documents."
+        }
+        confirmLabel={exam.scripts.length > 0 ? "Continue" : "Delete Exam"}
+        confirmVariant="destructive"
+        loading={deletingExam}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteStep(0)}
+      />
+
+      <ConfirmDialog
+        open={deleteStep === 2}
+        title="Confirm Permanent Deletion of Scripts"
+        description={`Final confirmation: "${exam.title}" has ${exam.scripts.length} uploaded answer script(s) with evaluations/grades. Deleting it will permanently erase all student scripts, marks, audits, and tutor history for this exam.`}
+        confirmLabel="Yes, Delete Exam & All Scripts"
+        confirmVariant="destructive"
+        loading={deletingExam}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteStep(0)}
+      />
+
+      <ConfirmDialog
+        open={deleteScriptStep === 1 && !!deleteScriptTarget}
+        title={`Delete ${deleteScriptTarget?.student_name || "student"}'s script?`}
+        description={
+          deleteScriptTarget?.status === "approved"
+            ? "This script has already been approved and released to the student. Click Continue to confirm permanent deletion."
+            : "This will permanently delete the uploaded answer script PDF, its transcription, and any AI marks."
+        }
+        confirmLabel={deleteScriptTarget?.status === "approved" ? "Continue" : "Delete Script"}
+        confirmVariant="destructive"
+        loading={deletingScript}
+        onConfirm={handleConfirmDeleteScript}
+        onCancel={() => {
+          setDeleteScriptStep(0);
+          setDeleteScriptTarget(null);
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteScriptStep === 2 && !!deleteScriptTarget}
+        title="Confirm Deletion of Approved Script"
+        description={`Final confirmation: ${deleteScriptTarget?.student_name}'s script is approved (${formatMarks(deleteScriptTarget?.total_marks || 0)} / ${formatMarks(deleteScriptTarget?.max_marks || 0)}). Deleting it will permanently remove the student's official result, audits, and tutor chat.`}
+        confirmLabel="Yes, Delete Approved Script"
+        confirmVariant="destructive"
+        loading={deletingScript}
+        onConfirm={handleConfirmDeleteScript}
+        onCancel={() => {
+          setDeleteScriptStep(0);
+          setDeleteScriptTarget(null);
+        }}
+      />
     </div>
   );
 }

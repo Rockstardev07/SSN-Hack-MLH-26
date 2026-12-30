@@ -14,7 +14,7 @@ from ..contracts import (
     validate_mark_value,
 )
 from ..db import get_session
-from ..models import Answer, Audit, Exam, Question, Script, User
+from ..models import Answer, Audit, Exam, Question, ReevaluationRequest, Script, User
 from ..services.file_service import resolve_stored_path, save_upload
 from ..services.job_service import run_script_evaluation_job
 from ..services.pdf_service import get_page_count, render_page_png
@@ -214,6 +214,33 @@ def get_script_professor(
 ):
     script, exam = _get_professor_script(db, script_id, prof)
     return _serialize_script_professor(db, script, exam)
+
+
+@router.delete("/scripts/{script_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_script(
+    script_id: int,
+    prof: User = Depends(require_professor),
+    db: DBSession = Depends(get_session),
+):
+    script, _exam = _get_professor_script(db, script_id, prof)
+    if script.path:
+        try:
+            p = resolve_stored_path(script.path)
+            if p.exists():
+                p.unlink()
+        except Exception:
+            pass
+
+    reevals = db.exec(
+        select(ReevaluationRequest).where(ReevaluationRequest.script_id == script_id)
+    ).all()
+    for rr in reevals:
+        db.delete(rr)
+    db.commit()
+
+    db.delete(script)
+    db.commit()
+    return None
 
 
 @router.post("/scripts/{script_id}/evaluate", response_model=ScriptStatusOut)
