@@ -57,6 +57,18 @@ class ScriptEvaluationResult(BaseModel):
     answers: list[EvaluatedQuestion]
 
 
+class TranscribedSegment(BaseModel):
+    question_number: str
+    page_number: int
+    is_continuation: bool = False
+    text: str = ""
+    ocr_uncertain: bool = False
+
+
+class PageBatchTranscriptionResult(BaseModel):
+    segments: list[TranscribedSegment] = Field(default_factory=list)
+
+
 class TutorReplyResult(BaseModel):
     reply: str
     follow_up_suggestions: list[str] = Field(default_factory=list)

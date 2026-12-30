@@ -237,13 +237,14 @@ def evaluate_script_endpoint(
             page_count=script.page_count,
             updated_at=script.updated_at.isoformat(),
         )
+    was_failed = script.status == "failed"
     script.status = "processing"
     script.error = None
     script.updated_at = datetime.now(timezone.utc)
     db.add(script)
     db.commit()
     db.refresh(script)
-    background_tasks.add_task(run_script_evaluation_job, script_id)
+    background_tasks.add_task(run_script_evaluation_job, script_id, was_failed)
     return ScriptStatusOut(
         id=script.id,  # type: ignore[arg-type]
         status=script.status,
@@ -266,13 +267,14 @@ def retry_script_endpoint(
             status_code=status.HTTP_409_CONFLICT,
             detail="Approved scripts are locked and cannot be retried.",
         )
+    was_failed = script.status == "failed"
     script.status = "processing"
     script.error = None
     script.updated_at = datetime.now(timezone.utc)
     db.add(script)
     db.commit()
     db.refresh(script)
-    background_tasks.add_task(run_script_evaluation_job, script_id)
+    background_tasks.add_task(run_script_evaluation_job, script_id, was_failed)
     return ScriptStatusOut(
         id=script.id,  # type: ignore[arg-type]
         status=script.status,

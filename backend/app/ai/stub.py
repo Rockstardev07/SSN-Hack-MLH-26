@@ -9,9 +9,11 @@ from .types import (
     ExamExtractionResult,
     ExtractedCriterion,
     ExtractedQuestion,
+    PageBatchTranscriptionResult,
     PracticeGenerationResult,
     PracticeGradingResult,
     ScriptEvaluationResult,
+    TranscribedSegment,
     TutorReplyResult,
 )
 
@@ -440,6 +442,51 @@ def evaluate_script(
         )
 
     return ScriptEvaluationResult(answers=evaluated)
+
+
+def transcribe_pages(
+    questions: list[dict[str, Any]],
+    page_images_b64: list[str],
+    page_numbers: list[int],
+    page_texts: list[str] | None = None,
+    **_kwargs: Any,
+) -> PageBatchTranscriptionResult:
+    texts = page_texts or [""] * len(page_numbers)
+    segmented = _segment_script_text(texts, questions)
+    segments: list[TranscribedSegment] = []
+    for qnum, (ans_txt, refs) in segmented.items():
+        if not ans_txt.strip():
+            continue
+        p_num = page_numbers[refs[0] - 1] if refs and 1 <= refs[0] <= len(page_numbers) else (page_numbers[0] if page_numbers else 1)
+        segments.append(
+            TranscribedSegment(
+                question_number=qnum,
+                page_number=p_num,
+                is_continuation=False,
+                text=ans_txt,
+                ocr_uncertain="[unclear]" in ans_txt.lower(),
+            )
+        )
+    return PageBatchTranscriptionResult(segments=segments)
+
+
+def evaluate_question(
+    question: dict[str, Any],
+    transcript: str,
+    page_images_b64: list[str],
+    page_numbers: list[int],
+    **_kwargs: Any,
+) -> EvaluatedQuestion:
+    qnum = str(question.get("number", "Q1")).strip()
+    synthetic_page = f"{qnum}\n{transcript}" if transcript.strip() else ""
+    res = evaluate_script(
+        questions=[question],
+        page_images_b64=page_images_b64,
+        page_texts=[synthetic_page] if synthetic_page else [""],
+    )
+    ev = res.answers[0]
+    ev.page_references = list(page_numbers)
+    return ev
 
 
 def tutor_reply(

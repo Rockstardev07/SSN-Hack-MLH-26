@@ -21,6 +21,14 @@ def evaluate_script(*args, **kwargs):
     return _provider().evaluate_script(*args, **kwargs)
 
 
+def transcribe_pages(*args, **kwargs):
+    return _provider().transcribe_pages(*args, **kwargs)
+
+
+def evaluate_question(*args, **kwargs):
+    return _provider().evaluate_question(*args, **kwargs)
+
+
 def tutor_reply(*args, **kwargs):
     return _provider().tutor_reply(*args, **kwargs)
 

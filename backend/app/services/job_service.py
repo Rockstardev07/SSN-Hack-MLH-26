@@ -1,12 +1,19 @@
+import logging
 from datetime import datetime, timezone
 from sqlmodel import Session as DBSession, select
 
-from ..ai import extract_exam as ai_extract_exam, evaluate_script as ai_evaluate_script
+from ..ai import (
+    evaluate_question as ai_evaluate_question,
+    extract_exam as ai_extract_exam,
+    transcribe_pages as ai_transcribe_pages,
+)
 from ..contracts import validate_mark_value
 from ..db import engine
 from ..models import Answer, Exam, Question, Script
 from .file_service import resolve_stored_path
 from .pdf_service import extract_text_from_document, get_page_count, render_all_pages_b64
+
+logger = logging.getLogger("uvicorn.error")
 
 
 def run_exam_extraction_job(exam_id: int) -> None:
@@ -99,8 +106,12 @@ def run_exam_extraction_job(exam_id: int) -> None:
                 db.commit()
 
 
-def run_script_evaluation_job(script_id: int) -> None:
-    """Background task to render PDF pages, evaluate handwriting via AI, and validate marks strictly."""
+def _norm_qnum(num: str) -> str:
+    return num.strip().upper().replace(" ", "")
+
+
+def run_script_evaluation_job(script_id: int, resume_only: bool = False) -> None:
+    """Background task: transcribe once (2-3 pages/call), then grade 1 question/call saving each."""
     with DBSession(engine) as db:
         script = db.get(Script, script_id)
         if not script or script.status == "approved":
@@ -127,9 +138,10 @@ def run_script_evaluation_job(script_id: int) -> None:
                 raise RuntimeError("No confirmed questions found for this examination.")
 
             _, page_texts = extract_text_from_document(script_path)
-            page_images_b64 = render_all_pages_b64(script_path, dpi=100, max_pages=15)
+            page_images_b64 = render_all_pages_b64(script_path, dpi=100, max_pages=20)
+            total_pages = len(page_images_b64)
 
-            q_payload = [
+            q_payloads = [
                 {
                     "number": q.number,
                     "text": q.text,
@@ -143,50 +155,119 @@ def run_script_evaluation_job(script_id: int) -> None:
                 for q in questions
             ]
 
-            eval_result = ai_evaluate_script(
-                questions=q_payload,
-                page_images_b64=page_images_b64,
-                page_texts=page_texts,
+            existing_answers = db.exec(select(Answer).where(Answer.script_id == script_id)).all()
+            existing_map: dict[int, Answer] = {a.question_id: a for a in existing_answers}
+
+            # Phase 1: Transcribe once (2-3 pages per call) unless already transcribed on resume
+            already_transcribed = (
+                len(existing_map) == len(questions)
+                and all(
+                    bool((existing_map[q.id].ai_json or {}).get("transcription_done"))
+                    for q in questions
+                    if q.id is not None and q.id in existing_map
+                )
             )
 
-            # Map AI answers by normalized question number
-            by_num = {
-                a.question_number.strip().upper().replace(" ", ""): a
-                for a in eval_result.answers
-            }
+            if not (resume_only and already_transcribed):
+                logger.info(
+                    "Script %d: starting chunked transcription (%d pages, batch_size=3)",
+                    script_id,
+                    total_pages,
+                )
+                transcripts: dict[str, list[str]] = {_norm_qnum(q.number): [] for q in questions}
+                page_refs_map: dict[str, set[int]] = {_norm_qnum(q.number): set() for q in questions}
+                ocr_flags: dict[str, bool] = {_norm_qnum(q.number): False for q in questions}
 
-            # Strictly validate ALL marks BEFORE writing any answers (never clamp silently!)
-            validated_rows: list[tuple[Question, dict]] = []
-            for q in questions:
-                norm_num = q.number.strip().upper().replace(" ", "")
-                ev = by_num.get(norm_num)
-                if not ev:
-                    # Missing question in AI output -> treat as blank & flag for review
-                    validated_rows.append(
-                        (
-                            q,
-                            {
-                                "suggested_marks": 0.0,
-                                "feedback": "No matching answer was detected for this question. Flagged for manual professor review.",
-                                "ai_json": {
-                                    "extracted_answer": "",
-                                    "criterion_marks": [],
-                                    "missing_concepts": list(q.important_concepts),
-                                    "confidence_score": 0.5,
-                                    "confidence_hint": "low",
-                                    "ocr_uncertain": False,
-                                    "is_blank": True,
-                                    "review_flag": True,
-                                    "review_reason": "Question not mapped by AI output; manual check required.",
-                                    "page_references": [],
-                                },
-                            },
-                        )
+                batch_size = 3
+                for start in range(0, total_pages, batch_size):
+                    end = min(start + batch_size, total_pages)
+                    batch_imgs = page_images_b64[start:end]
+                    batch_nums = list(range(start + 1, end + 1))
+                    batch_texts = page_texts[start:end] if page_texts else []
+
+                    batch_res = ai_transcribe_pages(
+                        questions=q_payloads,
+                        page_images_b64=batch_imgs,
+                        page_numbers=batch_nums,
+                        page_texts=batch_texts,
                     )
+                    for seg in batch_res.segments:
+                        key = _norm_qnum(seg.question_number)
+                        if key not in transcripts:
+                            continue
+                        txt = seg.text.strip()
+                        if txt:
+                            prefix = f"[Page {seg.page_number}" + (" (cont.)]" if seg.is_continuation else "]")
+                            transcripts[key].append(f"{prefix}\n{txt}")
+                        if 1 <= seg.page_number <= max(1, page_count):
+                            page_refs_map[key].add(seg.page_number)
+                        if seg.ocr_uncertain:
+                            ocr_flags[key] = True
+
+                for q in questions:
+                    if q.id is None:
+                        continue
+                    key = _norm_qnum(q.number)
+                    combined_text = "\n\n".join(transcripts.get(key, []))
+                    refs = sorted(page_refs_map.get(key, set()))
+                    ans = existing_map.get(q.id)
+                    base_ai = dict(ans.ai_json or {}) if ans else {}
+                    base_ai.update(
+                        {
+                            "extracted_answer": combined_text,
+                            "page_references": refs,
+                            "ocr_uncertain": ocr_flags.get(key, False),
+                            "transcription_done": True,
+                            "graded": False,
+                        }
+                    )
+                    if ans:
+                        ans.ai_json = base_ai
+                        db.add(ans)
+                    else:
+                        ans = Answer(
+                            script_id=script.id,  # type: ignore[arg-type]
+                            question_id=q.id,
+                            ai_json=base_ai,
+                            suggested_marks=0.0,
+                            suggested_feedback="",
+                            final_marks=0.0,
+                            final_feedback="",
+                            review_status="needs_review",
+                        )
+                        db.add(ans)
+                        existing_map[q.id] = ans
+                db.commit()
+                # Refresh map with newly inserted Answer IDs
+                existing_answers = db.exec(select(Answer).where(Answer.script_id == script_id)).all()
+                existing_map = {a.question_id: a for a in existing_answers}
+            else:
+                logger.info("Script %d: reusing saved transcription on retry", script_id)
+
+            # Phase 2: Grade ONE question per call, saving immediately after each
+            for q, q_payload in zip(questions, q_payloads):
+                if q.id is None:
+                    continue
+                ans = existing_map.get(q.id)
+                if not ans:
+                    continue
+                ai_state = dict(ans.ai_json or {})
+                if resume_only and ai_state.get("graded") is True:
+                    logger.info("Script %d %s: already graded, skipping on retry", script_id, q.number)
                     continue
 
+                transcript = str(ai_state.get("extracted_answer", "") or "")
+                refs = [int(p) for p in (ai_state.get("page_references") or []) if 1 <= int(p) <= total_pages]
+                rel_imgs = [page_images_b64[p - 1] for p in refs]
+
+                ev = ai_evaluate_question(
+                    question=q_payload,
+                    transcript=transcript,
+                    page_images_b64=rel_imgs,
+                    page_numbers=refs,
+                )
+
                 if ev.is_blank:
-                    # Enforce rule: blank answer must be 0.0 and flagged for review
                     if abs(ev.suggested_marks) > 1e-6:
                         raise ValueError(
                             f"Invalid AI output for {q.number}: blank answer received {ev.suggested_marks} instead of 0."
@@ -198,65 +279,41 @@ def run_script_evaluation_job(script_id: int) -> None:
                     valid_marks = validate_mark_value(
                         ev.suggested_marks, q.max_marks, f"{q.number} suggested_marks"
                     )
-                    # Validate criterion-level marks too
                     for cm in ev.criterion_marks:
                         validate_mark_value(
                             cm.awarded_marks, cm.max_marks, f"{q.number} criterion '{cm.criterion}'"
                         )
-                    review_flag = bool(ev.review_flag or ev.ocr_uncertain)
+                    review_flag = bool(ev.review_flag or ev.ocr_uncertain or ai_state.get("ocr_uncertain"))
                     review_reason = ev.review_reason
 
-                validated_rows.append(
-                    (
-                        q,
-                        {
-                            "suggested_marks": valid_marks,
-                            "feedback": ev.feedback.strip(),
-                            "ai_json": {
-                                "extracted_answer": ev.extracted_answer,
-                                "criterion_marks": [c.model_dump() for c in ev.criterion_marks],
-                                "missing_concepts": list(ev.missing_concepts),
-                                "confidence_score": round(float(ev.confidence_score), 2),
-                                "confidence_hint": ev.confidence_hint,
-                                "ocr_uncertain": bool(ev.ocr_uncertain),
-                                "is_blank": bool(ev.is_blank),
-                                "review_flag": review_flag,
-                                "review_reason": review_reason,
-                                "page_references": [
-                                    p for p in ev.page_references if 1 <= p <= max(1, page_count)
-                                ],
-                            },
-                        },
-                    )
+                merged_refs = sorted(
+                    {p for p in (refs + list(ev.page_references or [])) if 1 <= p <= max(1, page_count)}
+                )
+                ai_state.update(
+                    {
+                        "extracted_answer": ev.extracted_answer or transcript,
+                        "criterion_marks": [c.model_dump() for c in ev.criterion_marks],
+                        "missing_concepts": list(ev.missing_concepts),
+                        "confidence_score": round(float(ev.confidence_score), 2),
+                        "confidence_hint": ev.confidence_hint,
+                        "ocr_uncertain": bool(ev.ocr_uncertain or ai_state.get("ocr_uncertain")),
+                        "is_blank": bool(ev.is_blank),
+                        "review_flag": review_flag,
+                        "review_reason": review_reason,
+                        "page_references": merged_refs,
+                        "transcription_done": True,
+                        "graded": True,
+                    }
                 )
 
-            # Persist answers: separate suggested vs final (copied initially, still unapproved)
-            existing_answers = db.exec(select(Answer).where(Answer.script_id == script_id)).all()
-            existing_map = {a.question_id: a for a in existing_answers}
-
-            for q, payload in validated_rows:
-                ans = existing_map.get(q.id)  # type: ignore[arg-type]
-                if ans:
-                    ans.ai_json = payload["ai_json"]
-                    ans.suggested_marks = payload["suggested_marks"]
-                    ans.suggested_feedback = payload["feedback"]
-                    ans.final_marks = payload["suggested_marks"]
-                    ans.final_feedback = payload["feedback"]
-                    ans.review_status = "needs_review"
-                    db.add(ans)
-                else:
-                    db.add(
-                        Answer(
-                            script_id=script.id,  # type: ignore[arg-type]
-                            question_id=q.id,  # type: ignore[arg-type]
-                            ai_json=payload["ai_json"],
-                            suggested_marks=payload["suggested_marks"],
-                            suggested_feedback=payload["feedback"],
-                            final_marks=payload["suggested_marks"],
-                            final_feedback=payload["feedback"],
-                            review_status="needs_review",
-                        )
-                    )
+                ans.ai_json = ai_state
+                ans.suggested_marks = valid_marks
+                ans.suggested_feedback = ev.feedback.strip()
+                ans.final_marks = valid_marks
+                ans.final_feedback = ev.feedback.strip()
+                ans.review_status = "needs_review"
+                db.add(ans)
+                db.commit()
 
             script.status = "needs_review"
             script.error = None
@@ -265,6 +322,7 @@ def run_script_evaluation_job(script_id: int) -> None:
             db.commit()
         except Exception as exc:
             db.rollback()
+            logger.exception("Script %d evaluation failed: %s", script_id, exc)
             script = db.get(Script, script_id)
             if script and script.status != "approved":
                 script.status = "failed"
